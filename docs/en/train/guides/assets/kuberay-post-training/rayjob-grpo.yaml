@@ -1,0 +1,129 @@
+# Distributed GRPO / RLVR (verl backend: vLLM rollouts + FSDP actor) on KubeRay RayJob
+# (2 nodes x 2 GPUs = 4 GPUs total).
+#
+# Set --lora-r 0 for full-parameter GRPO instead of LoRA GRPO.
+# Replace <your-namespace> and <approved-registry>/mlops/ray-post-training:2.44.1
+# before applying.
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: ray-llm-grpo
+  namespace: <your-namespace>
+  # Uncomment to schedule through Kueue (also set spec.suspend: true).
+  # labels:
+  #   kueue.x-k8s.io/queue-name: <local-queue-name>
+spec:
+  # suspend: true
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 600
+  entrypoint: >-
+    python3 /opt/ray/jobs/run_ray_post_training.py
+    --method grpo
+    --model-path /mnt/training/models/Qwen3-4B
+    --data-path /mnt/training/data/math_rlvr.jsonl
+    --ckpt-output-dir /mnt/training/checkpoints/qwen3-4b-grpo
+    --nnodes 2
+    --gpus-per-node 2
+    --reward-type math
+    --n-train 256
+    --n-val 64
+    --num-iterations 3
+    --prompt-batch-size 8
+    --group-size 4
+    --max-tokens 256
+    --learning-rate 1e-5
+    --lora-r 16
+    --lora-alpha 8
+    --gpu-memory-utilization 0.35
+  rayClusterSpec:
+    rayVersion: "2.44.1"
+    headGroupSpec:
+      serviceType: ClusterIP
+      rayStartParams:
+        dashboard-host: "0.0.0.0"
+        num-cpus: "0"
+      template:
+        spec:
+          terminationGracePeriodSeconds: 60
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: training-storage
+              persistentVolumeClaim:
+                claimName: llm-post-training
+          containers:
+            - name: ray-head
+              image: <approved-registry>/mlops/ray-post-training:2.44.1
+              env:
+                # Attach verl.trainer.main_ppo directly to the KubeRay cluster.
+                - name: RAY_ADDRESS
+                  value: auto
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: training-storage
+                  mountPath: /mnt/training
+              resources:
+                requests:
+                  cpu: "2"
+                  memory: 8Gi
+                limits:
+                  cpu: "4"
+                  memory: 16Gi
+    workerGroupSpecs:
+      - groupName: gpu-workers
+        replicas: 2
+        minReplicas: 2
+        maxReplicas: 2
+        rayStartParams: {}
+        template:
+          spec:
+            terminationGracePeriodSeconds: 120
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              fsGroup: 1000
+              seccompProfile:
+                type: RuntimeDefault
+            volumes:
+              - name: training-storage
+                persistentVolumeClaim:
+                  claimName: llm-post-training
+              - name: dshm
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 16Gi
+            containers:
+              - name: ray-worker
+                image: <approved-registry>/mlops/ray-post-training:2.44.1
+                env:
+                  - name: NCCL_DEBUG
+                    value: WARN
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop:
+                      - ALL
+                volumeMounts:
+                  - name: training-storage
+                    mountPath: /mnt/training
+                  - name: dshm
+                    mountPath: /dev/shm
+                resources:
+                  requests:
+                    cpu: "8"
+                    memory: 32Gi
+                    nvidia.com/gpu: "2"
+                  limits:
+                    cpu: "16"
+                    memory: 64Gi
+                    nvidia.com/gpu: "2"

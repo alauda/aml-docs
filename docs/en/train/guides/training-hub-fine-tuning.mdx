@@ -35,9 +35,21 @@ workbench notebook or as a cluster `TrainJob`.
 ## Requirements
 
 - Alauda AI Workbench installed in your cluster.
-- A workbench with internet (or internal PyPI mirror), at least one NVIDIA GPU, and persistent storage for checkpoints.
+- A workbench with internet (or internal PyPI mirror), at least one NVIDIA GPU (CUDA), and persistent storage for checkpoints.
 - HuggingFace model name or local path.
 - Training data in JSONL format (see below).
+
+:::note Accelerator support
+`TrainingHub` (`training-hub`) supports **NVIDIA CUDA GPUs only** and does not support
+Huawei Ascend NPUs or other non-CUDA accelerators. Do not run TrainingHub notebooks or
+scripts on NPU nodes.
+
+To run equivalent SFT, OSFT, LoRA, or continued pre-training algorithms on Huawei Ascend
+NPUs, use **`llama-factory`** (LLaMA-Factory), **`torch_npu`**, or **`MindSpeed`**
+(`MindSpeed-LLM`) on a CANN runtime image. See
+[Fine-tune and Pretrain LLMs on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx)
+and [Training Runtime Images](./training-runtimes.mdx).
+:::
 
 ## Data format \{#data-format}
 
@@ -201,9 +213,11 @@ The output is a **LoRA adapter**, not a full checkpoint. To serve, load base + a
 `trl`, `peft`, and `bitsandbytes`. The default `lora_sft` backend is `unsloth`; for full
 control you can also drive `peft` + `bitsandbytes` directly on the same runtime image.
 
-**NPU:** bitsandbytes 4-bit is not available on Huawei Ascend. Use LoRA (without 4-bit) on
-the `llamafactory0.9-cann8.5-arm64` runtime (`finetuning_type: lora`) as the
-parameter-efficient path — see [Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx).
+**NPU:** `TrainingHub` and bitsandbytes 4-bit do not support Huawei Ascend NPUs or other
+non-CUDA accelerators. On Ascend NPU, use **`llama-factory`** (for example
+`finetuning_type: lora` on the `llamafactory0.9-cann8.5-arm64` runtime), **`torch_npu`**,
+or **`MindSpeed`** instead — see
+[Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx).
 :::
 
 ## Continued pre-training (CPT) \{#cpt}
@@ -256,8 +270,9 @@ general-domain text, and by following up with an SFT/OSFT pass (point `model_pat
 checkpoint). If forgetting is the primary concern, prefer **OSFT**.
 
 :::note
-**NPU:** Full-parameter continued pre-training also runs on Huawei Ascend via the
-`MindSpeed-LLM` runtime (`pretrain_gpt.py`). See
+**NPU:** `TrainingHub` does not support Huawei Ascend NPUs. For full-parameter continued
+pre-training on Huawei Ascend, use **`MindSpeed`** (`MindSpeed-LLM` `pretrain_gpt.py`),
+**`llama-factory`**, or **`torch_npu`** on a CANN runtime instead. See
 [Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx) and
 the `qwen25_pretrain_verify.ipynb` recipe.
 :::
@@ -275,3 +290,7 @@ node_rank      = 0   # 1 on the worker
 ```
 
 All nodes need network reachability to `rdzv_endpoint` before training starts.
+
+To automate multi-node cluster orchestration across GPU workers without managing node IPs
+or ranks manually, see
+[Distributed LLM Post-Training with KubeRay RayJob](./kuberay-distributed-post-training.mdx).

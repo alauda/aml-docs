@@ -33,7 +33,7 @@ docker pull alaudadockerhub/torch2.6-cu126-amd64:v0.1.0
 - **torchrun on GPU** → `torch2.6-cu126-amd64`
 - **torchrun on NPU** → `torch2.6-cann8.5-arm64` (set `runtimeClassName: ascend`)
 - **LLM SFT / LoRA with LLaMA-Factory** → `llamafactory0.9-cu126-amd64` (GPU) or `llamafactory0.9-cann8.5-arm64` (NPU)
-- **TRL / PEFT SFT / OSFT / DPO** → `traininghub0.1-cu126-amd64`
+- **TrainingHub / TRL / PEFT SFT / OSFT / DPO (NVIDIA GPU only)** → `traininghub0.1-cu126-amd64` (TrainingHub does not support Ascend NPU or other non-CUDA accelerators; use `llamafactory0.9-cann8.5-arm64`, `torch2.6-cann8.5-arm64` with `torch_npu`, or `mindspeed-llm-cann8.5-arm64` on NPU)
 - **Megatron-style training on Ascend** → `mindspeed-llm-cann8.5-arm64`
 
 ## Apply a TrainingRuntime
