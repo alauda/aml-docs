@@ -22,6 +22,9 @@ documented integration with Kubeflow Pipelines.
   replace the operator deployment manually.
 - Back up each DSPA's database, object storage, and manifests before an
   upgrade.
+- Deploy MySQL 8.0 or later and an S3-compatible object store (MinIO,
+  SeaweedFS, Ceph RGW, or Amazon S3) before creating a DSPA. The operator
+  does not deploy either backend. MariaDB and PostgreSQL are not supported.
 
 When a version is removed from the matrix or marked deprecated in platform
 release notes, plan an upgrade to a supported version. Retain the existing

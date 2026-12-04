@@ -219,6 +219,10 @@ Both operators currently expose only MySQL connection settings. DSPO performs
 its external database health check with the MySQL driver and renders
 `DB_DRIVER_NAME=mysql`. The `kfp-operator` chart renders `dbType=mysql`,
 `DBDriverName=mysql`, and `DBCONFIG_MYSQLCONFIG_*`. Pointing either operator at
-a PostgreSQL endpoint does not switch its driver and does not produce a usable
-KFP installation. Use MySQL until a PostgreSQL driver selection and the
+a PostgreSQL or MariaDB endpoint does not switch its driver and does not
+produce a usable KFP installation. Use MySQL 8.0 or later (8.0.26 is the
+Kubeflow Pipelines baseline) until a PostgreSQL driver selection and the
 upstream PostgreSQL deployment patches are wired into the operator interface.
+DSPO does not deploy a database or object store; create both before the DSPA.
+Supported object stores are MinIO, SeaweedFS, Ceph RGW, and Amazon S3. See
+[Create a Data Science Pipelines Application](./create_dspa.mdx).
