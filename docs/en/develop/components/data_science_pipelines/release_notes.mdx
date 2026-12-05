@@ -11,8 +11,9 @@ integration. For upstream changes, see the [OpenDataHub DSPO project](https://gi
 
 - DSPO is delivered and upgraded through OLM.
 - The operator supports per-namespace `DataSciencePipelinesApplication`
-  (DSPA) instances with managed or external database and object-storage
-  backends.
+  (DSPA) instances. Each DSPA must use an existing MySQL 8.0+ service and an
+  S3-compatible object store (MinIO, SeaweedFS, Ceph RGW, or Amazon S3). The
+  operator does not deploy a managed database or object store.
 - The supported architectures and platform versions are listed in the
   [supported-configuration matrix](../../../plan/supported_configurations.md).
 - DSPO and the shared Kubeflow Pipelines `kfp-operator` remain mutually
