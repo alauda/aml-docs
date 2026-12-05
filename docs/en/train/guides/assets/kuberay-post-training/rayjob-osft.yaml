@@ -1,0 +1,118 @@
+# Distributed Orthogonal Subspace Fine-Tuning (OSFT) on KubeRay RayJob (2 nodes x 2 GPUs).
+# Replace <your-namespace> and <approved-registry>/mlops/ray-post-training:2.44.1
+# before applying.
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: ray-llm-osft
+  namespace: <your-namespace>
+  # Uncomment to schedule through Kueue (also set spec.suspend: true).
+  # labels:
+  #   kueue.x-k8s.io/queue-name: <local-queue-name>
+spec:
+  # suspend: true
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 600
+  entrypoint: >-
+    python3 /opt/ray/jobs/run_ray_post_training.py
+    --method osft
+    --model-path /mnt/training/models/Qwen2.5-7B-Instruct
+    --data-path /mnt/training/data/domain_chat.jsonl
+    --ckpt-output-dir /mnt/training/checkpoints/qwen25-7b-osft
+    --nnodes 2
+    --gpus-per-node 2
+    --rdzv-id ray-llm-osft
+    --unfreeze-rank-ratio 0.25
+    --num-epochs 1
+    --effective-batch-size 64
+    --max-tokens-per-gpu 10000
+    --max-seq-len 8192
+    --learning-rate 5e-6
+  rayClusterSpec:
+    rayVersion: "2.44.1"
+    headGroupSpec:
+      serviceType: ClusterIP
+      rayStartParams:
+        dashboard-host: "0.0.0.0"
+        num-cpus: "0"
+      template:
+        spec:
+          terminationGracePeriodSeconds: 60
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          volumes:
+            - name: training-storage
+              persistentVolumeClaim:
+                claimName: llm-post-training
+          containers:
+            - name: ray-head
+              image: <approved-registry>/mlops/ray-post-training:2.44.1
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: training-storage
+                  mountPath: /mnt/training
+              resources:
+                requests:
+                  cpu: "2"
+                  memory: 4Gi
+                limits:
+                  cpu: "4"
+                  memory: 8Gi
+    workerGroupSpecs:
+      - groupName: gpu-workers
+        replicas: 2
+        minReplicas: 2
+        maxReplicas: 2
+        rayStartParams: {}
+        template:
+          spec:
+            terminationGracePeriodSeconds: 120
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              fsGroup: 1000
+              seccompProfile:
+                type: RuntimeDefault
+            volumes:
+              - name: training-storage
+                persistentVolumeClaim:
+                  claimName: llm-post-training
+              - name: dshm
+                emptyDir:
+                  medium: Memory
+                  sizeLimit: 16Gi
+            containers:
+              - name: ray-worker
+                image: <approved-registry>/mlops/ray-post-training:2.44.1
+                env:
+                  - name: NCCL_DEBUG
+                    value: WARN
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop:
+                      - ALL
+                volumeMounts:
+                  - name: training-storage
+                    mountPath: /mnt/training
+                  - name: dshm
+                    mountPath: /dev/shm
+                resources:
+                  requests:
+                    cpu: "8"
+                    memory: 32Gi
+                    nvidia.com/gpu: "2"
+                  limits:
+                    cpu: "16"
+                    memory: 64Gi
+                    nvidia.com/gpu: "2"
