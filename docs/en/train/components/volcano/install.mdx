@@ -24,10 +24,16 @@ Download the `volcano-operator` package, then upload it following [Upload Packag
    :::info
    **Note:** Keep the default parameters unless you have a specific configuration requirement.
    :::
-2. Confirm that the Operator status is `Installed` and the Volcano pods are running.
+2. Confirm that the Operator status is `Installed` and the Volcano pods are running in the `volcano-system` namespace:
+
+   ```bash
+   kubectl get pods -n volcano-system
+   ```
+
+To change the scheduler configuration after installation, edit the `Volcano` custom resource. See [Configure Volcano](./configure). Do not edit the generated ConfigMaps.
 
 For an existing installation, see [Upgrade Volcano](./upgrade).
 
-## Uninstall Volcano
+## Uninstall Volcano \{#uninstall-volcano}
 
 Before removing `volcano-operator`, delete any `VolcanoJob`, `PodGroup`, `Queue`, and `JobFlow` resources that should not be retained. Uninstall does not remove these resources.

@@ -1,0 +1,182 @@
+---
+weight: 25
+---
+
+# Configure Volcano
+
+Volcano v1.16.0 is installed by `volcano-operator`. The operator renders the Volcano chart from the `Volcano` custom resource. Change that custom resource. Do not edit the generated ConfigMaps. The operator reconciles them from the custom resource and overwrites manual edits.
+
+The default custom resource is `volcano` in the `volcano-system` namespace. Its `spec` is the chart `values.yaml`. An empty `spec` uses the chart defaults.
+
+## Scheduler configuration
+
+The scheduler reads `data.volcano-scheduler.conf` in `<release-name>-scheduler-configmap`. With the default custom resource name, that ConfigMap is `volcano-scheduler-configmap`.
+
+Set `spec.custom.scheduler_config_override` to replace this key. The value replaces the whole file. It is not merged with the chart default. Copy the current configuration and change only the lines you need.
+
+This replaces the default `proportion` plugin with `capacity`:
+
+```yaml
+apiVersion: volcano-operator.alauda.io/v1
+kind: Volcano
+metadata:
+  name: volcano
+  namespace: volcano-system
+spec:
+  custom:
+    scheduler_config_override: |
+      actions: "enqueue, allocate, backfill"
+      tiers:
+      - plugins:
+        - name: priority
+        - name: gang
+          enablePreemptable: false
+        - name: conformance
+      - plugins:
+        - name: overcommit
+        - name: drf
+          enablePreemptable: false
+        - name: predicates
+        - name: capacity
+        - name: nodeorder
+        - name: binpack
+```
+
+After the operator reconciles, `volcano-scheduler-configmap` contains this text. The ConfigMap is managed by `helm-operator`, which overwrites manual edits.
+
+`capacity` and `proportion` divide queue resources differently. Keep only one of them in a tier.
+
+To enable hierarchical queues, put `enableHierarchy` at the same level as `name`. Do not put it under `arguments`. The scheduler ignores `arguments.enableHierarchy`.
+
+```yaml
+        - name: capacity
+          enableHierarchy: true
+```
+
+`arguments` is for plugin arguments such as `ancestorReclaimLevel`. For the full capacity configuration, see the [Capacity Plugin User Guide](https://volcano.sh/docs/v1.16.0/UserGuide/user_guide_how_to_use_capacity_plugin/).
+
+Confirm the rendered key:
+
+```bash
+kubectl get configmap volcano-scheduler-configmap -n volcano-system -o jsonpath='{.data.volcano-scheduler\.conf}'
+```
+
+## High availability
+
+`volcano-scheduler`, `volcano-controllers`, and `volcano-admission` each run as one replica by default. For a production cluster, run three replicas of each. Three replicas keep a standby available while one replica is restarted during a rolling update. Three is a starting point, not a limit.
+
+`leader_elect_enable` applies to the scheduler and the controller only. The admission webhook does not elect a leader. Its replicas serve requests at the same time.
+
+Set the replica count, leader election, and pod anti-affinity together. A scheduler or controller replica count above one without leader election makes every replica schedule at the same time, so the same PodGroup can be bound twice. Without anti-affinity, the replicas can land on one node and fail together.
+
+```yaml
+spec:
+  custom:
+    scheduler_replicas: 3
+    controller_replicas: 3
+    admission_replicas: 3
+    leader_elect_enable: true
+    scheduler_affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: volcano-scheduler
+          topologyKey: kubernetes.io/hostname
+    controller_affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: volcano-controller
+          topologyKey: kubernetes.io/hostname
+    admission_affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: volcano-admission
+          topologyKey: kubernetes.io/hostname
+```
+
+The label selectors must match the labels rendered on the pods. Confirm them before applying:
+
+```bash
+kubectl get pods -n volcano-system --show-labels
+```
+
+Leader election uses a 15 second lease. The lease duration is not set through the `Volcano` custom resource. When the leader restarts, scheduling pauses until the lease expires. The replica count does not shorten this pause.
+
+## Resources and controller concurrency
+
+The three deployments have no resource requests or limits by default, so they run as BestEffort and are the first pods evicted when a node is short of memory. Set both a request and a limit. The request keeps the pod from being evicted. The limit must sit above normal usage, or the pod is killed on a spike.
+
+The chart does not compute these values, and they are not tied to a measured cluster. For a cluster of about 600 nodes and 10,000 pods, start from:
+
+```yaml
+spec:
+  custom:
+    scheduler_resources:
+      requests: {cpu: "2", memory: 4Gi}
+      limits:   {cpu: "4", memory: 6Gi}
+    controller_resources:
+      requests: {cpu: "2", memory: 4Gi}
+      limits:   {cpu: "4", memory: 6Gi}
+    admission_resources:
+      requests: {cpu: "1", memory: 3Gi}
+      limits:   {cpu: "2500m", memory: 4Gi}
+```
+
+These are starting points, not measured values. Raise them if the pods are throttled or restarted.
+
+`controller_worker_threads` sets how many Volcano Jobs the controller handles at once. It depends on the number of Volcano Jobs, not on the node count. The defaults are 3 for jobs, 5 for garbage collection, and 5 for PodGroups. The values below are a starting point, not a recommendation. Raise them only if the controller CPU stays low. A value that is too high saturates the CPU and increases contention on the API server.
+
+```yaml
+spec:
+  custom:
+    controller_worker_threads: 50
+    controller_worker_threads_for_podgroup: 20
+    controller_worker_threads_for_gc: 10
+```
+
+If the workloads are Kubernetes Jobs rather than Volcano Jobs, `controller_worker_threads` has little effect. The PodGroup thread count is the one that applies.
+
+## Admission webhook timeout
+
+The admission webhook timeout is 10 seconds and is not set through the `Volcano` custom resource. Adding a field to `spec.custom` does not change it. To change the timeout, contact the plugin publisher.
+
+## Job plugins
+
+`pytorch`, `svc`, and `env` are built into `vc-controller-manager`. They are not enabled by the scheduler ConfigMap or by the `Volcano` custom resource. Declare them on the VolcanoJob.
+
+```yaml
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  name: pytorch-job
+spec:
+  schedulerName: volcano
+  plugins:
+    pytorch: []
+    svc: []
+    env: []
+  tasks:
+    - replicas: 1
+      name: master
+      template:
+        spec:
+          containers:
+            - name: master
+              image: <image>
+    - replicas: 2
+      name: worker
+      template:
+        spec:
+          containers:
+            - name: worker
+              image: <image>
+```
+
+`pytorch` defaults to task names `master` and `worker` and port `23456`. If the VolcanoJob contains `pytorch` and omits `svc`, the admission webhook adds `svc`. `env` is not added automatically. It injects `VK_TASK_INDEX` and `VC_TASK_INDEX` only when the VolcanoJob lists it.
+
+Plugin arguments are flags in the array. For example, `svc: ["--publish-not-ready-addresses=true"]`. An empty array uses the plugin defaults.
