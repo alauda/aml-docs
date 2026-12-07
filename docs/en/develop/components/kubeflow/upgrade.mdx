@@ -38,7 +38,21 @@ Starting in **v26.3.0** (Alauda AI v2.3), Kubeflow components ship as OLM Helm O
 
 ## Kubeflow Base GatewayClass Upgrade
 
-When you upgrade to a `kfbase-operator` bundle that includes the dedicated GatewayClass, the existing `KubeflowBase` instance reconciles `Gateway/kubeflow-external-gateway` to use `GatewayClass/kubeflow-envoy`. Check that the class is accepted and the gateway is programmed. If the gateway address changes, update the Kubeflow domain's DNS record. See [dashboard access options](./install#access-through-gateway-api).
+After upgrading to a `kfbase-operator` bundle that includes the dedicated GatewayClass, check whether the existing gateway uses `kubeflow-envoy`.
+
+```bash
+kubectl wait --for=condition=Accepted gatewayclass/kubeflow-envoy --timeout=120s
+kubectl -n istio-system get gateways.gateway.networking.k8s.io kubeflow-external-gateway
+```
+
+If the gateway still shows the previous `envoy-gateway-system-aieg` class, update the gateway in place during your maintenance window.
+
+```bash
+kubectl -n istio-system patch gateways.gateway.networking.k8s.io kubeflow-external-gateway \
+  --type=merge -p '{"spec":{"gatewayClassName":"kubeflow-envoy"}}'
+```
+
+Check that the gateway is programmed. If its address changes, update the Kubeflow domain's DNS record. See [dashboard access options](./install#access-through-gateway-api).
 
 ## Upgrade Notes for `kfbase` (`v1.x` history)
 
