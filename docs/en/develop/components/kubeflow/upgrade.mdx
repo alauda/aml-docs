@@ -38,9 +38,10 @@ Starting in **v26.3.0** (Alauda AI v2.3), Kubeflow components ship as OLM Helm O
 
 ## Kubeflow Base GatewayClass Upgrade
 
-After upgrading to a `kfbase-operator` bundle that includes the dedicated GatewayClass, check whether the existing gateway uses `kubeflow-envoy`.
+After upgrading to a `kfbase-operator` bundle that includes the dedicated Envoy Gateway controller, check whether the existing gateway uses `kubeflow-envoy`.
 
 ```bash
+kubectl -n kubeflow wait --for=condition=Deployed envoygatewayctl/envoy --timeout=120s
 kubectl wait --for=condition=Accepted gatewayclass/kubeflow-envoy --timeout=120s
 kubectl -n istio-system get gateways.gateway.networking.k8s.io kubeflow-external-gateway
 ```

@@ -22,7 +22,7 @@ Before you begin, make sure the following prerequisites are met:
 
 1. An ACP environment is available and running.
 2. Alauda AI Platform is already deployed. Alauda AI 2.3 or later is required for the v26.3.0 operator set.
-3. The workload cluster must serve the `GatewayClass` and `Gateway` APIs at `v1` and the `TCPRoute` API at `v1alpha2`. For Gateway API access to the Kubeflow dashboard, verify that Alauda Build of Envoy Gateway and its `envoy-gateway-system/aieg` controller instance are running. The default Alauda AI Platform deployment provisions this controller through the KServe preset. See [Install Alauda AI Platform](../../../installation/ai-cluster.mdx).
+3. Verify that the **Alauda Container Platform Gateway API Controller** (`envoy-gateway-operator`) is installed in the workload cluster and can reconcile `EnvoyGatewayCtl` resources. The cluster must serve the `GatewayClass` and `Gateway` APIs at `v1` and the `TCPRoute` API at `v1alpha2`. See [Install Alauda AI Platform](../../../installation/ai-cluster.mdx).
 4. ASM is deployed in the workload cluster where Kubeflow will run. If ASM is not already installed, deploy it before continuing. ASM v1 is deprecated. Use ASM v2 whenever possible. By default, Kubeflow Base expects the `istio-ingressgateway-service-account` ServiceAccount and the `istio-ingressgateway-sds` Role and RoleBinding in `istio-system`.
 5. LeaderWorkerSet is installed and ready. LWS is normally managed by Alauda AI Platform through the `lws` component in the `default` `AmlCluster`; see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx). It is required only if you plan to deploy `kubeflow-trainer-operator`.
 6. The `oauth2-proxy` plugin is configured as described below.
@@ -149,11 +149,12 @@ After deployment, choose either Gateway API or Istio NodePort access. Both use t
 
 #### Access through Gateway API \{#access-through-gateway-api}
 
-With a `kfbase-operator` bundle that includes the dedicated GatewayClass, the `KubeflowBase` instance creates `GatewayClass/kubeflow-envoy` and uses it for `Gateway/kubeflow-external-gateway` in `istio-system`. The Alauda Envoy Gateway controller handles the class, and the HTTP and HTTPS `TCPRoute` resources forward traffic to the Kubeflow Istio ingress gateway. Earlier bundles use the shared `envoy-gateway-system-aieg` class.
+The `KubeflowBase` instance creates `EnvoyGatewayCtl/kubeflow/envoy`. The Envoy Gateway operator provisions a dedicated controller and creates `GatewayClass/kubeflow-envoy` for it. `Gateway/kubeflow-external-gateway` in `istio-system` uses that class. Its `TCPRoute` resources forward ports `80` and `443` to the Kubeflow Istio ingress gateway, which handles HTTP redirects and TLS termination.
 
 1. Run these commands in the workload cluster to check the class and gateway, and find the assigned gateway address.
 
    ```bash
+   kubectl -n kubeflow wait --for=condition=Deployed envoygatewayctl/envoy --timeout=120s
    kubectl wait --for=condition=Accepted gatewayclass/kubeflow-envoy --timeout=120s
    kubectl -n istio-system wait --for=condition=Programmed \
      gateways.gateway.networking.k8s.io/kubeflow-external-gateway --timeout=120s
