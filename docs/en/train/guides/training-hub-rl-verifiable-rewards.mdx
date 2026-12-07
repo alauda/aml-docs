@@ -17,10 +17,14 @@ can run with a smaller GPU footprint.
 
 ## Requirements
 
-- An Alauda AI Workbench with an NVIDIA GPU. Use multiple GPUs for the `verl` backend.
+- An Alauda AI Workbench with NVIDIA GPUs (CUDA). Use multiple GPUs for the `verl` backend.
 - Internet access, or an internal mirror for PyPI and the model repository.
 - A base causal language model that supports the Transformers chat template.
 - Training Hub 0.11 or later. The `verl` backend requires the `grpo-verl` extra.
+
+:::note
+`TrainingHub` (`training-hub`) and its `verl` GRPO backend support **NVIDIA CUDA GPUs only**. They do not support Huawei Ascend NPUs or other non-CUDA accelerators. For Ascend NPU alternatives, see [Accelerator support and NPU alternatives](#accelerator-support-and-npu-alternatives).
+:::
 
 Install the dependencies in the Workbench terminal:
 
@@ -160,9 +164,19 @@ otherwise a binary pass/fail reward is easier to interpret.
   its saved checkpoints to resume automatically.
 
 See [Fine-tuning LLMs with Training Hub](./training-hub-fine-tuning.mdx) for SFT, OSFT,
-QLoRA, and continued pre-training workflows.
+QLoRA, and continued pre-training workflows, and
+[Distributed LLM Post-Training with KubeRay RayJob](./kuberay-distributed-post-training.mdx)
+to scale GRPO, SFT, OSFT, and LoRA across multi-node GPU Ray clusters.
 
+## Accelerator support and NPU alternatives \{#accelerator-support-and-npu-alternatives}
 
-## Run on NVIDIA GPU or Ascend NPU
+`TrainingHub` (`training-hub`) supports **NVIDIA CUDA GPUs only** and does not support
+Huawei Ascend NPUs or other non-CUDA accelerators. Do not run `training_hub.lora_grpo` on
+an NPU Workbench or NPU node.
 
-The commands and manifests in this guide use the NVIDIA GPU defaults. For an Ascend run, use the matching CANN image, set `runtimeClassName: ascend`, and replace `nvidia.com/gpu` resource keys with `huawei.com/Ascend910B`. Training code must use `torch_npu`, LlamaFactory, or MindSpeed; pipeline, MLflow, and evaluation steps can use the same configuration on either accelerator.
+To run GRPO or RLVR post-training on Huawei Ascend NPUs, use an Ascend CANN runtime image
+with `runtimeClassName: ascend` and `huawei.com/Ascend910B`, and implement the algorithm
+with **`llama-factory`**, **`torch_npu`**, or **`MindSpeed`** (`MindSpeed-LLM` /
+`MindSpeed-RL`). See [Fine-tune and Pretrain LLMs on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx)
+and [Training Runtime Images](./training-runtimes.mdx) for validated CANN runtimes and
+recipes.
