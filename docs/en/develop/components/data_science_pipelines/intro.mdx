@@ -15,7 +15,7 @@ When you create a `DataSciencePipelinesApplication` in a namespace, the operator
 - **Scheduled Workflow controller** — drives recurring runs.
 - **Argo Workflow controller** — executes pipeline DAGs as Argo `Workflows`.
 - **ML Metadata (MLMD)** — stores pipeline/run/artifact lineage, fronted by an Envoy gRPC proxy.
-- **Database + object storage** — either a managed MariaDB and MinIO the operator deploys, or your own external MySQL and S3-compatible store.
+- **Database + object storage** — connections to a MySQL service and an S3-compatible object store that you deploy before creating the DSPA. The operator does not deploy either backend.
 
 ## Key concepts
 
@@ -23,7 +23,7 @@ When you create a `DataSciencePipelinesApplication` in a namespace, the operator
 |---|---|
 | `DataSciencePipelinesApplication` (DSPA) | The namespaced CR that declares one KFP v2 stack. One DSPA = one isolated pipelines runtime. API group `datasciencepipelinesapplications.opendatahub.io/v1`. |
 | Per-namespace isolation | Each project namespace gets its own APIServer, DB, and object storage. Teams don't share a single pipeline service. |
-| External vs. managed backends | `spec.database` / `spec.objectStorage` can point at an **external** MySQL / S3, or be left to the operator to deploy a **managed** MariaDB / MinIO. |
+| External backends | Every DSPA must set `spec.database.externalDB` to a MySQL 8.0+ service and `spec.objectStorage.externalStorage` to MinIO, SeaweedFS, Ceph RGW, or Amazon S3. See [Create a Data Science Pipelines Application](../../pipelines/create_dspa.mdx). |
 | External endpoint provider | How the DSPA's APIServer is exposed outside the cluster is pluggable via the operator's `EXTERNAL_ROUTE_PROVIDER` setting (`none`, `virtualservice`). See [Installation](./install.mdx). |
 
 ## Mutual exclusion with the shared Kubeflow Pipelines install \{#mutual-exclusion}

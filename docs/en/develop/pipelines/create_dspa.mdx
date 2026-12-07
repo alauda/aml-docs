@@ -13,24 +13,51 @@ You can create a DSPA in two ways:
 
 Both create the same resource; use whichever fits your workflow.
 
+The operator does **not** deploy a database or object store for a DSPA. Deploy a MySQL service and an S3-compatible object store, and create the pipeline database and artifact bucket, **before** you create the DSPA. Do not set `spec.database.mariaDB` or `spec.objectStorage.minio`.
+
 ## Prerequisites
 
 - The Data Science Pipelines Operator is installed and its CSV reports `Succeeded` — see [Installation](../components/data_science_pipelines/install.mdx).
 - `kubectl` access to the target cluster (for the CLI method and for verification).
 - A target project **namespace** for the pipeline stack (this guide uses `data-science-project`).
+- A MySQL service and an S3-compatible object store that meet the requirements below, both reachable from that namespace.
 
-## 1. Choose a database and object storage
+## Backend requirements
 
-Each DSPA needs a database (pipeline metadata) and an S3-compatible object store (pipeline artifacts). You have two options:
+### MySQL
 
-- **Managed (simplest)** — let the operator deploy a MariaDB and a MinIO for you inside the DSPA namespace. Good for a quick start or a self-contained project.
+| Requirement | Value |
+|---|---|
+| Engine | MySQL 8.0 or later. MySQL 8.0.26 is the version shipped with Kubeflow Pipelines and is the minimum tested baseline. |
+| Protocol | MySQL only. MariaDB and PostgreSQL are not supported. DSPO renders `DB_DRIVER_NAME=mysql` and health-checks the database with the MySQL driver. |
+| Port | `3306`, unless your service publishes another port. Set that port in `spec.database.externalDB.port`. |
+| Database | Create the database named by `pipelineDBName` (this guide uses `mlpipeline`) before you create the DSPA. The operator does not create it. |
+| Privileges | The database user needs `CREATE`, `ALTER`, `INSERT`, and `SELECT` on that database. The API server runs schema migrations on first start. |
+| Authentication | Use `mysql_native_password`. MLMD depends on that plugin. On MySQL 8.0.27 and later, `default_authentication_plugin` is deprecated; set `authentication_policy` so the DSPA user still authenticates with `mysql_native_password`. |
+| TLS | DSPO defaults an external database connection to TLS. If the server does not terminate TLS, set `spec.database.customExtraParams` to `'{"tls":"false"}'`. Otherwise the API server stays at `Initializing DB client` until its liveness probe restarts it. |
 
-  :::warning
-  The managed MariaDB and MinIO are intended for **development and testing** only (they are single-instance, with no backup or HA). Use external backends for production.
-  :::
-- **External** — point the DSPA at your own MySQL and S3-compatible store. **Recommended for production** (you control backup, HA, and sizing).
+Create the database on the MySQL service:
 
-For an **external** setup, create the credential secrets first:
+```sql
+CREATE DATABASE mlpipeline;
+```
+
+### S3-compatible object storage
+
+The DSPA stores pipeline artifacts in one bucket. Create that bucket before you create the DSPA. The credentials must be allowed to read and write objects in it, and to create the bucket if it does not already exist.
+
+Supported S3-compatible services:
+
+| Service | Notes |
+|---|---|
+| MinIO | S3 API on port `9000`. Set `region` to any non-empty value, such as `us-east-1`. |
+| SeaweedFS | S3 gateway, typically port `8333`. This is the object store used by the platform DSPO end-to-end tests. |
+| Ceph RGW | Ceph Object Gateway S3 API. Use the RGW endpoint, not a CephFS or RBD volume. |
+| Amazon S3 | Set `scheme: https` and the bucket's real `region`. |
+
+The endpoint in `spec.objectStorage.externalStorage.host` is a host name only. Do not prefix it with `http://` or `https://`; put the scheme in `scheme`.
+
+## 1. Create credential secrets
 
 ```bash
 kubectl create namespace data-science-project
@@ -45,29 +72,13 @@ kubectl -n data-science-project create secret generic dspa-s3 \
   --from-literal=secretkey='<s3-secret-key>'
 ```
 
+Both Secrets must live in the same namespace as the DSPA. The keys above (`password`, `accesskey`, `secretkey`) are the names referenced by the DSPA, not the credential values.
+
 ## 2. Create the DSPA
 
 ### Method A — using `kubectl`
 
-**Managed backends (quick start):** the operator deploys MariaDB + MinIO.
-
-```yaml
-apiVersion: datasciencepipelinesapplications.opendatahub.io/v1
-kind: DataSciencePipelinesApplication
-metadata:
-  name: sample
-  namespace: data-science-project
-spec:
-  dspVersion: v2
-  apiServer:
-    enableSamplePipeline: false
-  objectStorage:
-    minio:
-      deploy: true
-  # database omitted → the operator deploys a managed MariaDB
-```
-
-**External backends (production):** point at your own MySQL and S3.
+Point the DSPA at the MySQL service and S3-compatible store you already deployed. Replace the host, port, scheme, bucket, and credential key names with your own.
 
 ```yaml
 apiVersion: datasciencepipelinesapplications.opendatahub.io/v1
@@ -85,6 +96,8 @@ spec:
   mlmd:
     deploy: true
   database:
+    # Required only when MySQL does not terminate TLS.
+    customExtraParams: '{"tls":"false"}'
     externalDB:
       host: mysql.example.com
       port: "3306"
@@ -98,12 +111,15 @@ spec:
       host: s3.example.com
       port: "8333"
       scheme: http
+      region: us-east-1
       bucket: mlpipeline
       s3CredentialsSecret:
         secretName: dspa-s3
         accessKey: accesskey
         secretKey: secretkey
 ```
+
+For a TLS-enabled MySQL server, omit `customExtraParams`. For HTTPS object storage, set `scheme: https`.
 
 Save as `dspa.yaml` and apply:
 
@@ -117,7 +133,7 @@ kubectl apply -f dspa.yaml
 2. From the **Cluster** dropdown at the top, select the target cluster.
 3. Open the installed **Data Science Pipelines Operator**.
 4. Switch to the **All instances** tab and click **Create** (choose **DataSciencePipelinesApplication** if prompted).
-5. Fill in the form, or switch to **YAML** view and paste one of the manifests from Method A. Set **Namespace** to your project namespace (for example `data-science-project`).
+5. Switch to **YAML** view and paste the manifest from Method A. Set **Namespace** to your project namespace (for example `data-science-project`), and set `spec.database.externalDB` and `spec.objectStorage.externalStorage` to the services you deployed.
 6. Click **Create**.
 
 The instance now appears under **All instances**; its status reflects the DSPA's readiness (see the next step).
@@ -133,7 +149,7 @@ kubectl -n data-science-project get dspa sample \
 kubectl -n data-science-project get pods -l component=data-science-pipelines
 ```
 
-You should see `Ready=True` and the `ds-pipeline-*` pods (APIServer, persistence agent, scheduled-workflow, workflow controller, MLMD) `Running`.
+You should see `Ready=True`, `DatabaseAvailable=True`, and `ObjectStoreAvailable=True`, and the `ds-pipeline-*` pods (APIServer, persistence agent, scheduled-workflow, workflow controller, MLMD) `Running`.
 
 ## 4. Use the pipeline stack (KFP v2 SDK)
 
@@ -174,4 +190,4 @@ If you installed the operator with `EXTERNAL_ROUTE_PROVIDER=virtualservice`, the
 kubectl -n data-science-project delete dspa sample
 ```
 
-Deleting the DSPA removes the pipeline stack it created. With managed backends, the managed MariaDB/MinIO (and their data) are removed too; external backends are left untouched.
+Deleting the DSPA removes the pipeline stack it created. It does not delete the MySQL database, the object-storage bucket, or the data in either backend.

@@ -121,7 +121,15 @@ Science Pipelines Application](../pipelines/create_dspa.mdx). DSPO and the share
 Kubeflow Pipelines `kfp-operator` are mutually exclusive on a cluster, so choose
 one pipeline service model.
 
-For a development DSPA with operator-managed MariaDB and MinIO, apply:
+Deploy MySQL 8.0+ and an S3-compatible object store (MinIO, SeaweedFS, Ceph RGW, or Amazon S3), and create the pipeline database and artifact bucket, before you apply the DSPA. See [Create a Data Science Pipelines Application](../pipelines/create_dspa.mdx) for the version and privilege requirements. Create the credential Secrets in the workbench namespace, then apply the DSPA:
+
+```bash
+kubectl -n <your-namespace> create secret generic dspa-db \
+  --from-literal=password='<db-password>'
+kubectl -n <your-namespace> create secret generic dspa-s3 \
+  --from-literal=accesskey='<s3-access-key>' \
+  --from-literal=secretkey='<s3-secret-key>'
+```
 
 ```yaml title=kale-dspa.yaml
 apiVersion: datasciencepipelinesapplications.opendatahub.io/v1
@@ -134,9 +142,27 @@ spec:
   apiServer:
     enableOauth: false
     enableSamplePipeline: false
+  database:
+    customExtraParams: '{"tls":"false"}'
+    externalDB:
+      host: mysql.example.com
+      port: "3306"
+      username: root
+      pipelineDBName: mlpipeline
+      passwordSecret:
+        name: dspa-db
+        key: password
   objectStorage:
-    minio:
-      deploy: true
+    externalStorage:
+      host: s3.example.com
+      port: "8333"
+      scheme: http
+      region: us-east-1
+      bucket: mlpipeline
+      s3CredentialsSecret:
+        secretName: dspa-s3
+        accessKey: accesskey
+        secretKey: secretkey
 ```
 
 ```bash
