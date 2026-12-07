@@ -23,7 +23,7 @@ Before you begin, make sure the following prerequisites are met:
 1. An ACP environment is available and running.
 2. Alauda AI Platform is already deployed. Alauda AI 2.3 or later is required for the v26.3.0 operator set.
 3. The workload cluster must serve the `GatewayClass` and `Gateway` APIs at `v1` and the `TCPRoute` API at `v1alpha2`. For Gateway API access to the Kubeflow dashboard, verify that Alauda Build of Envoy Gateway and its `envoy-gateway-system/aieg` controller instance are running. The default Alauda AI Platform deployment provisions this controller through the KServe preset. See [Install Alauda AI Platform](../../../installation/ai-cluster.mdx).
-4. ASM is deployed in the workload cluster where Kubeflow will run. If ASM is not already installed, deploy it before continuing. ASM v1 is deprecated. Use ASM v2 whenever possible.
+4. ASM is deployed in the workload cluster where Kubeflow will run. If ASM is not already installed, deploy it before continuing. ASM v1 is deprecated. Use ASM v2 whenever possible. By default, Kubeflow Base expects the `istio-ingressgateway-service-account` ServiceAccount and the `istio-ingressgateway-sds` Role and RoleBinding in `istio-system`.
 5. LeaderWorkerSet is installed and ready. LWS is normally managed by Alauda AI Platform through the `lws` component in the `default` `AmlCluster`; see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx). It is required only if you plan to deploy `kubeflow-trainer-operator`.
 6. The `oauth2-proxy` plugin is configured as described below.
 
@@ -143,7 +143,7 @@ Download the operator bundle packages for the following operators, then upload t
 
 ### 1. Deploy `kfbase-operator` (Kubeflow Base)
 
-In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Wait for the deployment to finish.
+In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Replace the sample platform hostname in `spec.oidcProvider`, `spec.oidcAuthURL`, `spec.oidcRedeemURL`, `spec.oidcJwksURL`, and `spec.oidcLogoutURL` with the hostname of your ACP Dex endpoint. Wait for the deployment to finish.
 
 After deployment, choose either Gateway API or Istio NodePort access. Both use the hostname in `spec.global.kubeflowHost` and the HTTPS URL registered in **Platform Access URLs**.
 
