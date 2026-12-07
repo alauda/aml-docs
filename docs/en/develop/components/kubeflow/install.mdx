@@ -22,7 +22,7 @@ Before you begin, make sure the following prerequisites are met:
 
 1. An ACP environment is available and running.
 2. Alauda AI Platform is already deployed. Alauda AI 2.3 or later is required for the v26.3.0 operator set.
-3. Alauda AI Platform Inference Management is installed.
+3. The workload cluster must serve the `GatewayClass` and `Gateway` APIs at `v1` and the `TCPRoute` API at `v1alpha2`. For Gateway API access to the Kubeflow dashboard, verify that Alauda Build of Envoy Gateway and its `envoy-gateway-system/aieg` controller instance are running. The default Alauda AI Platform deployment provisions this controller through the KServe preset. See [Install Alauda AI Platform](../../../installation/ai-cluster.mdx).
 4. ASM is deployed in the workload cluster where Kubeflow will run. If ASM is not already installed, deploy it before continuing. ASM v1 is deprecated. Use ASM v2 whenever possible.
 5. LeaderWorkerSet is installed and ready. LWS is normally managed by Alauda AI Platform through the `lws` component in the `default` `AmlCluster`; see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx). It is required only if you plan to deploy `kubeflow-trainer-operator`.
 6. The `oauth2-proxy` plugin is configured as described below.
@@ -145,12 +145,57 @@ Download the operator bundle packages for the following operators, then upload t
 
 In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Wait for the deployment to finish.
 
-After deployment:
+After deployment, choose either Gateway API or Istio NodePort access. Both use the hostname in `spec.global.kubeflowHost` and the HTTPS URL registered in **Platform Access URLs**.
 
-- In **Administrator** > **System Settings** > **Platform Parameters**, verify that **Platform Access URLs** contains an address in the format `https://<your-kubeflow-domain>`, where `<your-kubeflow-domain>` matches `spec.global.kubeflowHost` in the `KubeflowBase` CR.
-- Configure DNS resolution, or add a local hosts entry, so that `<your-kubeflow-domain>` resolves to the IP address assigned to `kubectl -n istio-system get gateway kubeflow-external-gateway`.
+#### Access through Gateway API \{#access-through-gateway-api}
 
-After deployment, the Kubeflow entry appears under **Tools** in Alauda AI Platform.
+With a `kfbase-operator` bundle that includes the dedicated GatewayClass, the `KubeflowBase` instance creates `GatewayClass/kubeflow-envoy` and uses it for `Gateway/kubeflow-external-gateway` in `istio-system`. The Alauda Envoy Gateway controller handles the class, and the HTTP and HTTPS `TCPRoute` resources forward traffic to the Kubeflow Istio ingress gateway. Earlier bundles use the shared `envoy-gateway-system-aieg` class.
+
+1. Run these commands in the workload cluster to check the class and gateway, and find the assigned gateway address.
+
+   ```bash
+   kubectl wait --for=condition=Accepted gatewayclass/kubeflow-envoy --timeout=120s
+   kubectl -n istio-system wait --for=condition=Programmed \
+     gateways.gateway.networking.k8s.io/kubeflow-external-gateway --timeout=120s
+   kubectl -n istio-system get gateways.gateway.networking.k8s.io kubeflow-external-gateway
+   ```
+
+2. Point your Kubeflow domain at the assigned address with a DNS record or a local hosts entry. Open `https://<your-kubeflow-domain>/` and sign in with your ACP account. The Kubeflow entry also appears under **Tools** in Alauda AI Platform.
+
+#### Access through the Istio ingress gateway NodePort \{#access-through-the-istio-ingress-gateway-nodeport}
+
+Use this alternative when you expose the dashboard directly through Istio. Configure the same Dex redirect URL, Istio authorization, and TLS certificate for the Kubeflow domain.
+
+1. In the workload cluster, wait for the Kubeflow Istio ingress deployment, then apply a `NodePort` Service that selects its pods and exposes only the HTTPS port.
+
+   ```bash
+   kubectl -n istio-system rollout status deployment/kubeflow-istio-ingressgateway
+   kubectl apply -f - <<'EOF'
+   apiVersion: v1
+   kind: Service
+   metadata:
+     name: kubeflow-istio-ingressgateway-nodeport
+     namespace: istio-system
+   spec:
+     type: NodePort
+     selector:
+       app: kubeflow-istio-ingressgateway
+       istio: kubeflow-ingressgateway
+     ports:
+       - name: https
+         port: 443
+         targetPort: 8443
+   EOF
+   ```
+
+2. Find the allocated HTTPS NodePort and a workload-cluster node IP reachable by your TCP load balancer.
+
+   ```bash
+   kubectl -n istio-system get service kubeflow-istio-ingressgateway-nodeport
+   kubectl get nodes -o wide
+   ```
+
+3. Configure the TCP load balancer to forward port `443` to the node IP and HTTPS NodePort, with TLS passed through to Istio. Point your Kubeflow domain at the load balancer. Open `https://<your-kubeflow-domain>/` and sign in. Using the configured hostname on port `443` keeps the browser URL, TLS certificate, and OAuth callback URL aligned.
 
 For upgrade-specific actions, see [Upgrade Kubeflow Operators](./upgrade).
 
