@@ -23,7 +23,7 @@ Before you begin, make sure the following prerequisites are met:
 1. An ACP environment is available and running.
 2. Alauda AI Platform is already deployed. Alauda AI 2.3 or later is required for the v26.3.0 operator set.
 3. Install Alauda Build of Envoy AI Gateway in the workload cluster. Verify that the operator can reconcile `EnvoyGatewayCtl` resources and that the cluster serves `GatewayClass` and `Gateway` at `v1` and `TCPRoute` at `v1alpha2`.
-4. Install Alauda Service Mesh (ASM) in the workload cluster where Kubeflow will run, if it is not already installed. ASM v1 is deprecated; use ASM v2 for new installations. See [Installing Alauda Service Mesh](https://docs.alauda.io/servicemesh/2.1/installing/installing-service-mesh/install-mesh.html) for the installation procedure and networking prerequisites. By default, Kubeflow Base expects the `istio-ingressgateway-service-account` ServiceAccount and the `istio-ingressgateway-sds` Role and RoleBinding in `istio-system`.
+4. Install Alauda Service Mesh (ASM) in the workload cluster where Kubeflow will run, if it is not already installed. ASM v1 is deprecated; use ASM v2 for new installations. See [Installing Alauda Service Mesh](https://docs.alauda.io/servicemesh/2.1/installing/installing-service-mesh/install-mesh.html) for the installation procedure and networking prerequisites. The Kubeflow Istio ingress gateway uses the `istio-ingressgateway-service-account` ServiceAccount and the `istio-ingressgateway-sds` Role and RoleBinding in `istio-system`.
 
    > **Note:** If you plan to deploy Istio in CNI mode, check whether your workload cluster requires Multus. If required and not already installed, install the Multus plugin before installing the ASM v2 Operator.
 5. LeaderWorkerSet is installed and ready. LWS is normally managed by Alauda AI Platform through the `lws` component in the `default` `AmlCluster`; see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx). It is required only if you plan to deploy `kubeflow-trainer-operator`.
@@ -150,7 +150,17 @@ Download the operator bundle packages for the following operators, then upload t
 
 ### 1. Deploy `kfbase-operator` (Kubeflow Base)
 
-In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Replace the sample platform hostname in `spec.oidcProvider`, `spec.oidcAuthURL`, `spec.oidcRedeemURL`, `spec.oidcJwksURL`, and `spec.oidcLogoutURL` with the hostname of your ACP Dex endpoint. Wait for the deployment to finish.
+In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Replace the sample platform hostname in `spec.oidcProvider`, `spec.oidcAuthURL`, `spec.oidcRedeemURL`, `spec.oidcJwksURL`, and `spec.oidcLogoutURL` with the hostname of your ACP Dex endpoint.
+
+For `kfbase-operator` v26.3.6 and earlier, if the Istio ingress gateway ServiceAccount, SDS Role, and RoleBinding are not already present, add `spec.global.useExistingIstioIngressGatewayResources: false` in the YAML editor when creating the `KubeflowBase` CR. This lets Kubeflow create those resources. If Istio already manages them, leave the setting at its default of `true` to reuse them.
+
+```yaml
+spec:
+  global:
+    useExistingIstioIngressGatewayResources: false
+```
+
+Wait for the deployment to finish.
 
 After deployment, use the Gateway address, the Envoy Gateway NodePort, or the Istio ingress gateway NodePort to reach the dashboard. The browser URL must match the [dashboard domain and Dex configuration](#configure-dashboard-domain-and-dex).
 
