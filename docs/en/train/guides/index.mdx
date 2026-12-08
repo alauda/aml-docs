@@ -2,13 +2,42 @@
 weight: 10
 ---
 
-# Training, fine-tuning, and evaluation solutions
+# Training Solutions
 
-Each solution has an introduction page (`.mdx`), and interactive Workbench solutions also include a runnable notebook (`.ipynb`). Download the notebooks linked in the tables below and run them in a Workbench with the accelerator shown in the table. Keep the adjacent `assets/` directory when a solution uses manifests or source files.
+Start with a local CPU demo, then choose a cluster recipe for model training, fine-tuning, or evaluation.
 
-## ML model training
+## Run your first training demo locally
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+The [Iris classification notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) trains a small model, measures its accuracy on a held-out test set, and predicts the species of an example flower.
+
+From the root of a cloned `aml-docs` repository, with Docker running on `amd64` or `arm64`, run:
+
+```bash
+docker run --rm --network none \
+  --mount "type=bind,source=$PWD/docs/en/train/guides/notebooks,target=/demo,readonly" \
+  --workdir /demo --entrypoint jupyter \
+  docker.io/alaudadockerhub/alauda-workbench-jupyter-datascience-cpu-py312-ubi9:v0.2.1@sha256:8e9347c82bc37a0603ab66fad1097c0813a92631233d3598b9d65c6d5854f830 \
+  nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 local-iris-classification.ipynb
+```
+
+The command prints the executed notebook to your terminal, including this example output:
+
+```text
+Training samples: 120
+Test samples: 30
+Test accuracy: 0.933
+Example prediction: setosa
+```
+
+Docker only needs network access to pull the image from Docker Hub if it is not cached. The notebook is in the clone, the dataset and dependencies are in the image, and `--network none` runs the container without external network access. You do not need a cluster, GPU, credentials, or package and model downloads.
+
+## Choose a cluster solution
+
+The recipes below are separate from the local demo. Follow each guide's platform and accelerator prerequisites. If you copy a notebook into a Workbench, keep the recipe's `assets/` files if it uses manifests or source files.
+
+### ML model training
+
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | Distributed PyTorch with Kubeflow Trainer v2 | [Quick start](./kubeflow-trainer-quick-start.md) | [MNIST](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kubeflow-trainer-mnist.ipynb) | [PyTorch/CANN runtime](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
 | Distributed PyTorch with Kubernetes JobSet | [JobSet DDP](./run-distributed-training-with-jobset.mdx) | [JobSet DDP](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb) | Use the same `torchrun` notebook with `torch_npu` and an Ascend runtime; see [NPU runtime guidance](./training-runtimes.mdx). |
@@ -16,9 +45,9 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 | MPI training with Trainer v2 | [MPI guide](./run-mpi-training-with-trainer-v2.mdx) | [MPI notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb) | Use the CANN MPI image and `huawei.com/Ascend910B`; see [NPU runtime guidance](./training-runtimes.mdx). |
 | YOLOv5 training and deployment | [YOLOv5 guide](./yolov5-training-and-triton-deployment.mdx) | Apply the `assets/yolov5/` manifests from the introduction | The introduction documents `torch_npu` and CANN serving paths. |
 
-## MLOps with pipelines and MLflow
+### MLOps with pipelines and MLflow
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | KubeRay training with MLflow | [KubeRay + MLflow](./kuberay-training-with-mlflow.mdx) | [Run and track experiments](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-mlflow.ipynb) | Use a Ray image built with CANN/`torch_npu`; the MLflow tracking steps are accelerator independent. |
 | KubeRay with Kueue and autoscaling | [Kueue and autoscaling](./kuberay-training-with-kueue-autoscaling.mdx) | [Autoscaling notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-kueue-autoscaling.ipynb) | Use an Ascend Ray worker image and `runtimeClassName: ascend`. |
@@ -26,9 +55,9 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 | Daily fine-tune, evaluate, and compare | [MLflow + TrustyAI pipeline](./fine-tuning-pipeline-with-mlflow-trustyai.mdx) | Run the KFP pipeline from the introduction | Replace the training component with LlamaFactory/MindSpeed and keep the MLflow and TrustyAI components. |
 | Detect group bias in a serving model and roll out a validated replacement | TrustyAI Service + Kubeflow Pipelines + KServe | [ML model serving detection](./ml-model-serving-detection-with-trustyai.mdx) | Use an Ascend-backed InferenceService and keep the evaluation pipeline unchanged. |
 
-## LLM fine-tuning and post-training
+### LLM fine-tuning and post-training
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | SFT, OSFT, QLoRA, and CPT with TrainingHub | [TrainingHub fine-tuning](./training-hub-fine-tuning.mdx) | [SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb), [OSFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb), [QLoRA](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb), [CPT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb) | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU or other non-CUDA accelerators. Implement the same algorithm on Ascend NPU with `llama-factory`, `torch_npu`, or [MindSpeed](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb). |
 | Fine-tuning with Kubeflow Trainer v2 | [Trainer v2 guide](./fine-tune-with-trainer-v2.mdx) | [LlamaFactory](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2.ipynb) | [MindSpeed-LLM](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
@@ -38,9 +67,9 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 | RL with verifiable rewards (GRPO) | [TrainingHub RLVR](./training-hub-rl-verifiable-rewards.mdx) | Run the `lora_grpo`/`verl` example from the introduction | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU. Implement GRPO/RLVR on Ascend NPU with `llama-factory`, `torch_npu`, or `MindSpeed` on CANN. |
 | Distributed GRPO, SFT, OSFT, and LoRA with KubeRay `RayJob` | [KubeRay distributed post-training](./kuberay-distributed-post-training.mdx) | Apply the `assets/kuberay-post-training/` RayJob manifests from the introduction | TrainingHub is CUDA-only; for Ascend NPU `RayJob` or `TrainJob` runs, use `llama-factory`, `torch_npu`, or `MindSpeed` on CANN. |
 
-## Evaluation and RAG
+### Evaluation and RAG
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | Evaluate a served LLM with LM-Eval | [TrustyAI LMEvalJob](../../evaluate_safety/lm_eval.mdx) | Submit the `LMEvalJob`; evaluation runs against the service endpoint | Submit the same job against an Ascend-backed `InferenceService`. |
 | Prepare fine-tuning data with Docling and SDG Hub | [Docling + SDG](./prepare-finetune-data-with-docling-and-sdg.mdx) | [Data preparation notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/prepare-finetune-data-with-docling-and-sdg.ipynb) | Data preparation is device independent; point the teacher endpoint at an Ascend service. |

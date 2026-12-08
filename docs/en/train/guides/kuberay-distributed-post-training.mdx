@@ -35,7 +35,7 @@ The reusable manifests, `Containerfile`, and Python scripts live in [`assets/kub
 
 | Requirement | Details |
 | --- | --- |
-| Alauda Build of KubeRay Operator | Installed in the target cluster (`rayclusters.ray.io` and `rayjobs.ray.io` CRDs present). See [Install KubeRay Operator](../../develop/components/kuberay/install.mdx). |
+| Alauda Build of KubeRay Operator | Installed in the target cluster (`rayclusters.ray.io` and `rayjobs.ray.io` CRDs present). See [Install KubeRay Operator](../components/kuberay/install.mdx). |
 | NVIDIA CUDA GPU worker nodes | The default manifests request 2 worker pods with 2 NVIDIA GPUs each (`nvidia.com/gpu: "2"`). Adjust `replicas`, `nvidia.com/gpu`, `--nnodes`, and `--gpus-per-node` together to match your cluster. |
 | Shared `ReadWriteMany` (RWX) PVC | Mounted at `/mnt/training` on the head pod and all GPU worker pods (for example CephFS or enterprise NAS). Holds base models, JSONL datasets, `verl` Parquet caches, custom reward modules, and checkpoints. |
 | Approved container registry | Reachable from cluster worker nodes to store the Ray + Training Hub image. Mirror all base images and Python packages in air-gapped clusters. |
