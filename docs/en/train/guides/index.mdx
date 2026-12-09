@@ -4,21 +4,21 @@ weight: 10
 
 # Training Solutions
 
-Start with a local CPU demo, then choose a cluster recipe for model training, fine-tuning, or evaluation.
+Start with a CPU demo in Workbench, then choose a cluster recipe for model training, fine-tuning, or evaluation.
 
-## Run your first training demo locally
+## Run your first training demo in Workbench
 
 The [Iris classification notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) trains a small model, measures its accuracy on a held-out test set, and predicts the species of an example flower.
 
-From the root of a cloned `aml-docs` repository, with Docker running on `amd64` or `arm64`, run:
+Connect to an existing JupyterLab Workbench with **Standard Data Science**, or [create a Workbench](../workbench/create_workbench.mdx) with that image if needed. No GPU is required. Open **File > New > Terminal** in JupyterLab, then clone the repository and run the notebook:
 
 ```bash
-docker run --rm --network none \
-  --mount "type=bind,source=$PWD/docs/en/train/guides/notebooks,target=/demo,readonly" \
-  --workdir /demo --entrypoint jupyter \
-  docker.io/alaudadockerhub/alauda-workbench-jupyter-datascience-cpu-py312-ubi9:v0.2.1@sha256:8e9347c82bc37a0603ab66fad1097c0813a92631233d3598b9d65c6d5854f830 \
-  nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 local-iris-classification.ipynb
+git clone --depth 1 https://github.com/alauda/aml-docs.git && cd aml-docs && \
+  jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+    docs/en/train/guides/notebooks/local-iris-classification.ipynb
 ```
+
+If you already have a checkout, run just the `jupyter nbconvert` command from its root.
 
 The command prints the executed notebook to your terminal, including this example output:
 
@@ -29,11 +29,31 @@ Test accuracy: 0.933
 Example prediction: setosa
 ```
 
-Docker only needs network access to pull the image from Docker Hub if it is not cached. The notebook is in the clone, the dataset and dependencies are in the image, and `--network none` runs the container without external network access. You do not need a cluster, GPU, credentials, or package and model downloads.
+Once the repository is cloned and the Workbench is running, the demo uses only local files: the notebook is in the checkout and the Iris dataset ships with the preinstalled scikit-learn. It does not download packages, data, or models. For an air-gapped Workbench, use an internal Git mirror or upload the checkout instead of cloning from GitHub.
+
+## Set up MLflow tracking (optional for the Iris demo) \{#mlflow-tracking}
+
+Skip this step to run the Iris notebook without logging. If a recipe requires MLflow, or if you want to log the Iris demo's accuracy, complete this setup before running the notebook:
+
+1. Verify that [MLflow is installed](../components/mlflow/install.mdx) and reachable from your Workbench. Use an existing workspace or ask your administrator to create one for your team. On Alauda AI Platform, an MLflow workspace is a Kubernetes namespace labeled `mlflow-enabled=true` by default. The identity that logs metrics must have permission to create experiments and runs there. See [MLflow Workspaces and Access Control](../../administer/multi_tenant/mlflow_workspaces.mdx).
+2. [Obtain a Dex ID token](../experiment_tracking/mlflow-python-sdk.mdx#get-a-token) for that identity. In the **same Workbench terminal** where you will run `jupyter nbconvert`, set the following variables. Replace `team-a` and `training-demos` with your workspace namespace and experiment name. Use your installation's OAuth-protected tracking URL if it differs from the default in-cluster URL.
+
+   ```bash
+   export MLFLOW_TRACKING_URI=http://mlflow-tracking-server.kubeflow:5000
+   export MLFLOW_WORKSPACE=team-a
+   export MLFLOW_EXPERIMENT_NAME=training-demos
+   read -r -s -p 'Dex ID token: ' MLFLOW_TRACKING_TOKEN
+   printf '\n'
+   export MLFLOW_TRACKING_TOKEN
+   ```
+
+3. For Iris, use a Workbench with a workspace-aware MLflow Python client (for example, `mlflow` 3.13.0). Run `export IRIS_LOG_TO_MLFLOW=1`, then rerun the `jupyter nbconvert` command above. The notebook logs `test_accuracy` and prints the run ID. In **Alauda AI Platform > Tools > MLflow**, select your workspace and experiment to view the run.
+
+Do not save the token in the notebook or repository. Terminal exports are inherited by `nbconvert` and its kernel, not by kernels launched from the JupyterLab UI or by training pods. For a cluster recipe, follow its instructions to configure the tracking URL, workspace, and experiment in the job manifest and inject the token from a Kubernetes Secret. For example, the [KubeRay MLflow recipe](./kuberay-training-with-mlflow.mdx) uses `ID_TOKEN` in its credentials cell to create the Secret. If you launch that notebook from this terminal, set `export ID_TOKEN="$MLFLOW_TRACKING_TOKEN"` before running it.
 
 ## Choose a cluster solution
 
-The recipes below are separate from the local demo. Follow each guide's platform and accelerator prerequisites. If you copy a notebook into a Workbench, keep the recipe's `assets/` files if it uses manifests or source files.
+Open the sample notebooks from the checkout in JupyterLab. Unlike the Iris demo, the recipes below can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells.
 
 ### ML model training
 
