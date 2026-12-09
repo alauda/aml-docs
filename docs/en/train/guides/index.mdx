@@ -51,9 +51,20 @@ Skip this step to run the Iris notebook without logging. If a recipe requires ML
 
 Do not save the token in the notebook or repository. Terminal exports are inherited by `nbconvert` and its kernel, not by kernels launched from the JupyterLab UI or by training pods. For a cluster recipe, follow its instructions to configure the tracking URL, workspace, and experiment in the job manifest and inject the token from a Kubernetes Secret. For example, the [KubeRay MLflow recipe](./kuberay-training-with-mlflow.mdx) uses `ID_TOKEN` in its credentials cell to create the Secret. If you launch that notebook from this terminal, set `export ID_TOKEN="$MLFLOW_TRACKING_TOKEN"` before running it.
 
+## Preview a DPO configuration on CPU
+
+From the same checkout, run the [DPO notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/dpo-post-training-gpu-npu.ipynb) to validate two sample preference pairs and write `docs/en/train/guides/dpo-workspace/dpo.yaml`:
+
+```bash
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/dpo-post-training-gpu-npu.ipynb
+```
+
+This default mode does not train or download a model. To train, use an accelerator-backed Workbench and follow the notebook prerequisites.
+
 ## Choose a cluster solution
 
-Open the sample notebooks from the checkout in JupyterLab. Unlike the Iris demo, the recipes below can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells.
+Open the sample notebooks from the checkout in JupyterLab. These recipes can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells. For example, the JobSet and MPI samples need a configured `kubectl` and an existing test namespace, even though the jobs themselves run on CPUs.
 
 ### ML model training
 
