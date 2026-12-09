@@ -168,6 +168,10 @@ After deployment, use the Gateway address, the Envoy Gateway NodePort, or the Is
 
 #### Access through Gateway API \{#access-through-gateway-api}
 
+:::info Note for `kfbase-operator` v26.3.6 and earlier
+These versions reuse the KServe Envoy Gateway controller rather than creating a dedicated one for Kubeflow. We recommend [access through the Istio ingress gateway NodePort](#access-through-the-istio-ingress-gateway-nodeport) for these versions instead of the steps below.
+:::
+
 The `KubeflowBase` instance creates `EnvoyGatewayCtl/kubeflow/envoy`. The Envoy Gateway operator provisions a dedicated controller and creates `GatewayClass/kubeflow-envoy` for it. `Gateway/kubeflow-external-gateway` in `istio-system` uses that class. Its `TCPRoute` resources forward ports `80` and `443` to the Kubeflow Istio ingress gateway, which handles HTTP redirects and TLS termination.
 
 1. Run these commands in the workload cluster to check the class and gateway, and find the assigned gateway address.
@@ -183,6 +187,10 @@ The `KubeflowBase` instance creates `EnvoyGatewayCtl/kubeflow/envoy`. The Envoy 
 2. Point your Kubeflow domain at the assigned address with a DNS record or a local hosts entry. Open `https://<your-kubeflow-domain>/` and sign in with your ACP account. The Kubeflow entry also appears under **Tools** in Alauda AI Platform.
 
 #### Access through the Envoy Gateway NodePort \{#access-through-envoy-gateway-nodeport}
+
+:::info Note for `kfbase-operator` v26.3.6 and earlier
+These versions reuse the KServe Envoy Gateway controller. The steps below assume a dedicated Kubeflow Envoy Gateway controller. For these versions, we recommend [access through the Istio ingress gateway NodePort](#access-through-the-istio-ingress-gateway-nodeport) instead.
+:::
 
 Use the HTTPS NodePort on the Service created by Envoy Gateway for `kubeflow-external-gateway`. You can use this method while the Service's external IP is pending.
 
