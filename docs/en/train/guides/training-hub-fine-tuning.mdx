@@ -4,7 +4,7 @@ weight: 70
 
 # Fine-tuning LLMs with Training Hub
 
-`training_hub` is a Python library that wraps several LLM post-training algorithms — Supervised Fine-Tuning (SFT), Orthogonal Subspace Fine-Tuning (OSFT), LoRA / QLoRA, and continued pre-training (CPT) — behind single function calls (`sft(...)`, `osft(...)`, `lora_sft(...)`) that handle single-GPU, multi-GPU, and multi-node training uniformly.
+`training_hub` is a Python library that wraps several LLM post-training algorithms — Supervised Fine-Tuning (SFT), Orthogonal Subspace Fine-Tuning (OSFT), LoRA / QLoRA, and continued pre-training (CPT) — behind single function calls (`sft(...)`, `osft(...)`, `lora_sft(...)`) that handle single-GPU, multi-GPU, and multi-node training uniformly. The comprehensive notebooks submit these algorithms as Kubeflow Trainer v2 `TrainJob`s; they do not require the Workbench kernel to import TrainingHub.
 
 - **Automatic memory management** — `max_tokens_per_gpu` caps GPU memory and auto-computes micro-batch size and gradient accumulation to hit your target `effective_batch_size`.
 - **OSFT** implements [Nayak et al., 2025 (arXiv:2504.07097)](https://arxiv.org/abs/2504.07097) — restricting weight updates to orthogonal subspaces prevents catastrophic forgetting without replay data.
@@ -41,14 +41,10 @@ workbench notebook or as a cluster `TrainJob`.
 
 :::note Accelerator support
 `TrainingHub` (`training-hub`) supports **NVIDIA CUDA GPUs only** and does not support
-Huawei Ascend NPUs or other non-CUDA accelerators. Do not run TrainingHub notebooks or
-scripts on NPU nodes.
-
-To run equivalent SFT, OSFT, LoRA, or continued pre-training algorithms on Huawei Ascend
-NPUs, use **`llama-factory`** (LLaMA-Factory), **`torch_npu`**, or **`MindSpeed`**
-(`MindSpeed-LLM`) on a CANN runtime image. See
-[Fine-tune and Pretrain LLMs on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx)
-and [Training Runtime Images](./training-runtimes.mdx).
+Huawei Ascend NPUs or other non-CUDA accelerators. The TrainJob notebooks route DPO and
+NPU SFT/LoRA through the LLaMA-Factory CANN runtime. Use the dedicated MindSpeed-LLM
+notebook for Ascend continued pre-training, and use the documented GPU-only path for
+OSFT and QLoRA.
 :::
 
 ## Data format \{#data-format}
@@ -70,7 +66,9 @@ Pre-tokenized datasets with `input_ids` / `labels` are supported via `use_proces
 
 ## Run the example notebooks
 
-Download into your workbench and execute cell-by-cell:
+The comprehensive notebooks are TrainJob submission notebooks. From a Workbench checkout, set `TRAINING_MODE=cpu` to validate local sample data only, or set `TRAINING_MODE=gpu` with `TRAINING_NAMESPACE`, `TRAINING_PVC`, model/data paths, and an existing CUDA `TrainingRuntime` to submit a real job. They use the Workbench service-account token instead of requiring `kubectl` or importing TrainingHub in the notebook kernel.
+
+Download into your Workbench and execute cell-by-cell:
 
 | Notebook | Algorithm | Download |
 |---|---|---|
