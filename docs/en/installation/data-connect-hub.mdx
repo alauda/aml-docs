@@ -1,0 +1,89 @@
+---
+weight: 35
+title: Install Data Connect Hub
+i18n:
+  title:
+    en: Install Data Connect Hub
+    zh: 安装 Data Connect Hub
+---
+
+# Install Data Connect Hub
+
+Data Connect Hub (DCH) provides REST and Arrow Flight APIs for reading data from supported PostgreSQL, S3-compatible, URI, Milvus, Elasticsearch, and Neo4j sources. The Alauda AI integration is a standalone optional OperatorHub component.
+
+The initial integration is backend-only. It does not install a DCH dashboard, add an AML menu, modify the Connections UI, or install an AML BFF extension.
+
+## Prerequisites
+
+- Alauda AI Platform and OLM are installed.
+- The target ACP cluster has cert-manager and Prometheus Operator.
+- PostgreSQL is provisioned externally. The DCH operator does not create or manage PostgreSQL.
+- The PostgreSQL application user has the permissions needed by the DCH schema migrations.
+- The `cpaas-ca` ClusterIssuer is available, or the installation is adjusted to use the issuer approved for the cluster.
+
+## Create the external database Secret
+
+Create `data-connect-hub-system` and provision `dch-database-config` before creating the DCH application. Keep the files containing credentials outside Git.
+
+```bash
+kubectl create namespace data-connect-hub-system
+kubectl -n data-connect-hub-system create secret generic dch-database-config \
+  --from-file=secret-config.toml=/path/to/secret-config.toml \
+  --from-file=postgresql-ca.crt=/path/to/postgresql-ca.crt
+```
+
+`secret-config.toml` contains the PostgreSQL connection URL:
+
+```toml
+[database]
+url = "postgresql://<user>:<password>@<host>:5432/<database>?sslmode=verify-full"
+```
+
+The Secret is administrator-owned and is preserved during DCH uninstall.
+
+## Install the operator
+
+Upload the versioned OperatorBundle with the Alauda package workflow and install **Alauda Data Connect Hub Operator** from the ACP OperatorHub in `data-connect-hub-system`. The initial bundle supports its own namespace only.
+
+Wait for the CSV and controller Deployments:
+
+```bash
+kubectl -n data-connect-hub-system get csv,deploy
+kubectl -n data-connect-hub-system wait \
+  --for=condition=Available deployment/data-connect-hub-operator \
+  --timeout=300s
+```
+
+## Create the application
+
+The installation API is the upstream `DataConnectService` CR. The initial ACP deployment supports exactly one instance named `default` in `data-connect-hub-system`.
+
+```yaml
+apiVersion: dataconnecthub.opendatahub.io/v1alpha1
+kind: DataConnectService
+metadata:
+  name: default
+  namespace: data-connect-hub-system
+spec:
+  restService:
+    replicas: 1
+  flightService:
+    replicas: 1
+```
+
+Apply and verify it:
+
+```bash
+kubectl apply -f dataconnectservice.yaml
+kubectl -n data-connect-hub-system get dataconnectservice default -o yaml
+kubectl -n data-connect-hub-system get certificate
+kubectl -n data-connect-hub-system get deployment,service
+```
+
+The wrapper creates service certificates and a CA distribution ConfigMap. The operand controller creates REST and Flight Services without OpenShift Routes, Gateway API resources, Ingress, or Istio resources.
+
+## Next steps
+
+- [Use Data Connect Hub APIs](../develop/connections/using-data-connect-hub-apis.mdx)
+- [Configure automatic Connection synchronization](../develop/connections/data-connect-hub.mdx)
+- [Upgrade or uninstall Data Connect Hub](../upgrade/data-connect-hub.mdx)
