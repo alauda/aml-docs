@@ -25,7 +25,7 @@ The core definition of the inference service feature is to deploy trained machin
 
 **Inference Service Template Management**
 
-- Supports the creation, management, and deletion of inference service templates, allowing users to quickly deploy inference services based on predefined templates.
+- Supports the creation, update, and deletion of inference service templates, allowing users to quickly deploy inference services based on predefined templates.
 
 **Batch Operation of Inference Services**
 
@@ -131,7 +131,9 @@ AML completes the release and operation of cloud native inference services based
 
 ## Inference Service Template Management
 
-AML introduces **Template Publish** for quickly deploying inference services. You can create and delete templates (updating templates requires creating a new one).
+AML introduces **Template Publish** for quickly deploying inference services. Templates can be created, edited, and deleted.
+
+A template stores a snapshot of the parameters used to publish an inference service. Editing a template only affects inference services published from that template after the change; inference services that are already published keep the parameters they were created with and are not modified.
 
 <Steps>
 
@@ -149,7 +151,22 @@ AML introduces **Template Publish** for quickly deploying inference services. Yo
 - Edit the parameters as needed
 - Click **Create Template** to save as a new template
 
-### Step 3: Delete a Template
+:::tip
+Creating a template from an existing one produces a new template and leaves the original unchanged. To modify the original template in place instead, use **Actions > Edit** as described in the next step.
+:::
+
+### Step 3: Edit a Template
+
+- In the left navigation bar, click **Inference Service > Create Inference Service**
+- On the template card, click **Actions > Edit**
+- Modify the parameters as needed
+- Click **Update** to save the changes to the template
+
+:::info
+Editing a template only affects inference services published from it afterwards. Inference services that are already published are not affected. To apply the new parameters to an existing inference service, update that inference service manually or publish a new one from the template.
+:::
+
+### Step 4: Delete a Template
 
 - In the left navigation bar, click **Inference Service > Create Inference Service**
 - On the template card, click **Actions > Delete**
