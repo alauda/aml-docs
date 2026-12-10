@@ -29,12 +29,13 @@ def write_fake_model() -> None:
         num_attention_heads=4,
         num_key_value_heads=2,
         head_dim=16,
-        vocab_size=256,
+        vocab_size=1024,
         max_position_embeddings=128,
         tie_word_embeddings=True,
     )
     Qwen3ForCausalLM(config).save_pretrained(MODEL_DIR)
     tokenizer = PreTrainedTokenizerFast(tokenizer_object=_tokenizer())
+    tokenizer.eos_token = "<|endoftext|>"
     tokenizer.pad_token = tokenizer.eos_token
     tokenizer.save_pretrained(MODEL_DIR)
 
@@ -44,7 +45,8 @@ def _tokenizer():
     from tokenizers.models import WordLevel
     from tokenizers.pre_tokenizers import Whitespace
 
-    vocab = {f"token{index}": index for index in range(256)}
+    # Keep the Qwen3 chat template's reserved special-token IDs inside the embedding table.
+    vocab = {f"token{index}": index for index in range(1024)}
     vocab["<|endoftext|>"] = 0
     tokenizer = Tokenizer(WordLevel(vocab=vocab, unk_token="<|endoftext|>"))
     tokenizer.pre_tokenizer = Whitespace()
