@@ -46,9 +46,9 @@ def _tokenizer():
     from tokenizers.pre_tokenizers import Whitespace
 
     # Keep the Qwen3 chat template's reserved special-token IDs inside the embedding table.
-    vocab = {f"token{index}": index for index in range(1024)}
-    vocab["<|endoftext|>"] = 0
-    tokenizer = Tokenizer(WordLevel(vocab=vocab, unk_token="<|endoftext|>"))
+    vocab = {"[UNK]": 0, "<|endoftext|>": 1}
+    vocab.update({f"token{index}": index for index in range(2, 1024)})
+    tokenizer = Tokenizer(WordLevel(vocab=vocab, unk_token="[UNK]"))
     tokenizer.pre_tokenizer = Whitespace()
     return tokenizer
 
@@ -85,7 +85,8 @@ def main() -> None:
                 f"model_name_or_path: {MODEL_DIR}",
                 "dataset: cpu_demo",
                 f"dataset_dir: {DATA_DIR}",
-                "template: qwen3",
+                "template: qwen3_nothink",
+                "resize_vocab: true",
                 "finetuning_type: lora",
                 "lora_rank: 4",
                 "lora_alpha: 8",
