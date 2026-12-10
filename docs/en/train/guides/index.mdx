@@ -101,29 +101,57 @@ For checkpointing, preemption, GPU slicing, and runtime image details, see [Chec
 
 ## Appendix: run sample notebooks from a Workbench terminal
 
-All commands below run from the root of a cloned `aml-docs` checkout in a JupyterLab Workbench. Set `TRAINING_MODE=cpu` to validate local sample data for the TrainJob-based LLM notebooks; this does not run TrainingHub, LLaMA-Factory, or a model on CPU. Use `gpu` or `npu` to submit a real TrainJob. GPU/NPU runs need a shared PVC containing the model and dataset paths shown below.
+Run these commands from the root of a cloned `aml-docs` checkout in a JupyterLab Workbench. A command that does not set `TRAINING_MODE=gpu` or `TRAINING_MODE=npu` does not submit an LLM TrainJob. TrainingHub has no CPU SFT path.
+
+### Validate the LLM samples without training
+
+These commands only check the local sample JSONL files in the Workbench. They do not create a TrainJob or run TrainingHub, LLaMA-Factory, or a model:
 
 ```bash
-# Direct CPU demo (runs in the Workbench kernel).
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
-  docs/en/train/guides/notebooks/local-iris-classification.ipynb
+export TRAINING_MODE=cpu
 
-# Shared settings for TrainJob submission notebooks.
+# SFT sample data.
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb
+
+# OSFT sample data.
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb
+
+# LoRA / QLoRA sample data.
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb
+
+# Continued pre-training sample data.
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb
+
+# DPO sample data.
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
+```
+
+### Submit a real LLM TrainJob
+
+To submit the job, change `TRAINING_MODE` to `gpu` or `npu`, then rerun the same notebook. The shared PVC must already contain the model and dataset at the paths below. GPU jobs use the CUDA TrainingHub or LLaMA-Factory runtime from [Training Runtime Images](./training-runtimes.mdx). NPU jobs use a validated LLaMA-Factory or MindSpeed CANN runtime.
+
+```bash
 export TRAINING_NAMESPACE=kubeflow-admin-cpaas-io
 export TRAINING_PVC=training-data
-export MODEL_PATH=/mnt/training/models/Qwen2.5-7B-Instruct
-export TRAINING_MODE=cpu  # change to gpu or npu for a real TrainJob
+export TRAINING_MODE=gpu  # or npu where a validated CANN runtime exists
 
-# SFT: chat JSONL.
+# SFT: chat JSONL. TrainingHub SFT requires gpu; npu uses LLaMA-Factory CANN.
+export MODEL_PATH=/mnt/training/models/Qwen2.5-7B-Instruct
 export DATA_PATH=/mnt/training/data/sft_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/sft-demo
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
   docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb
 
-# OSFT: domain chat JSONL.
+# OSFT: domain chat JSONL. GPU only; this catalog has no validated NPU runtime.
 export DATA_PATH=/mnt/training/data/domain_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/osft-demo
 export UNFREEZE_RANK_RATIO=0.25
+export TRAINING_MODE=gpu
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
   docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb
 
@@ -134,7 +162,7 @@ export TRAINING_MODE=gpu
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
   docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb
 
-# Continued pre-training: raw-text JSONL and a base (not instruct-tuned) model.
+# Continued pre-training: raw-text JSONL and a base model. GPU only in this notebook.
 export MODEL_PATH=/mnt/training/models/Qwen2.5-7B
 export DATA_PATH=/mnt/training/data/cpt_corpus.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/cpt-demo
@@ -142,21 +170,35 @@ export TRAINING_MODE=gpu
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
   docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb
 
-# DPO: prompt/chosen/rejected JSONL. Use GPU, or NPU with LLaMA-Factory CANN.
+# DPO: prompt/chosen/rejected JSONL. Use gpu, or npu with LLaMA-Factory CANN.
 export MODEL_PATH=/mnt/training/models/Qwen2.5-1.5B-Instruct
 export DATA_PATH=/mnt/training/data/dpo_preference.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/dpo-demo
 export TRAINING_MODE=gpu
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
   docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
+```
 
-# Low-level distributed CPU samples. These submit Jobs/TrainJobs to the cluster,
-# not to the Workbench kernel; both require kubectl in the Workbench and two CPU nodes.
+For NPU continued pre-training, use the dedicated [MindSpeed-LLM notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) instead of `TRAINING_MODE=npu` with the CPT notebook. Add `MLFLOW_TRACKING_URI`, `MLFLOW_WORKSPACE`, `MLFLOW_EXPERIMENT_NAME`, and `MLFLOW_TRACKING_TOKEN` to forward MLflow settings to a training job.
+
+### Submit a real CPU TrainJob
+
+No LLM sample in this appendix submits a real CPU TrainJob. The only sample command that submits a real CPU `TrainJob` is the MPI notebook. It trains a small OpenMPI pi calculation on two CPU nodes. It is not an LLM fine-tuning job:
+
+```bash
 export NAMESPACE=your-test-namespace
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
-  docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
   docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb
 ```
 
-The TrainJob notebooks use environment variables instead of hard-coded cluster names or paths. GPU jobs use the CUDA TrainingHub or LLaMA-Factory runtime from [Training Runtime Images](./training-runtimes.mdx). NPU jobs use a validated LLaMA-Factory or MindSpeed CANN runtime; OSFT has no validated NPU runtime in this catalog, QLoRA is not supported on NPU, and CPT uses the dedicated MindSpeed-LLM notebook on NPU. Add `MLFLOW_TRACKING_URI`, `MLFLOW_WORKSPACE`, `MLFLOW_EXPERIMENT_NAME`, and `MLFLOW_TRACKING_TOKEN` to forward MLflow settings to a training job.
+The notebook needs `kubectl` in the Workbench, permission to create the sample `TrainingRuntime` and `TrainJob`, and two schedulable CPU nodes. It removes the sample resources when it succeeds.
+
+The JobSet notebook also runs real two-node CPU PyTorch training, but it submits a `JobSet`, not a `TrainJob`:
+
+```bash
+export NAMESPACE=your-test-namespace
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
+  docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb
+```
+
+The [Iris notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) runs real CPU training directly in the Workbench kernel. It does not submit a TrainJob.
