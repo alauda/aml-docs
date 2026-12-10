@@ -1,0 +1,47 @@
+---
+weight: 45
+title: Upgrade or Uninstall Data Connect Hub
+---
+
+# Upgrade or Uninstall Data Connect Hub
+
+This document describes the initial backend-only ACP integration. Follow the exact OperatorBundle version and compatibility information published for your Alauda AI release.
+
+## Before upgrade
+
+1. Back up the external PostgreSQL database.
+2. Confirm that `dch-database-config` is present and administrator-owned.
+3. Record the current `DataConnectService/default` status, certificates, mirror ConfigMap, and DCH controller logs.
+4. Confirm that the exact runtime image digests in the target bundle are available to the cluster.
+
+   ```bash
+   kubectl -n data-connect-hub-system get dataconnectservice default -o yaml > dch-before.yaml
+   kubectl -n data-connect-hub-system get configmap dch-acp-connection-mirrors -o yaml > dch-mirrors-before.yaml
+   ```
+
+## Upgrade
+
+Upgrade the OperatorBundle through ACP OperatorHub. Keep `DataConnectService/default` in place. The controllers recreate or update their owned workloads and preserve the external database, original project Secrets, and mirror references.
+
+Verify:
+
+```bash
+kubectl -n data-connect-hub-system get csv,deploy,certificate
+kubectl -n data-connect-hub-system wait --for=condition=Available deployment/data-connect-hub-operator --timeout=300s
+kubectl -n data-connect-hub-system wait --for=condition=Ready dataconnectservice/default --timeout=300s
+```
+
+Run REST metadata, connection readiness, and direct Flight smoke tests after the upgrade. Check that a rotated certificate updates the CA distribution ConfigMap and that existing Connection mirrors still reference the original Secret names.
+
+## Rollback
+
+Use the ACP OperatorHub rollback procedure only after checking the target bundle's CRD compatibility. Restore the external PostgreSQL backup only if the DCH release documentation explicitly requires it; do not delete the database as part of a normal operator rollback.
+
+## Uninstall
+
+1. Delete `DataConnectService/default` while both controllers are still running.
+2. Wait for DCH workloads, certificates, ServiceMonitor, CA ConfigMap, and mirror metadata to be removed.
+3. Remove any project RoleBindings created for DCH access.
+4. Remove the OperatorBundle and CSV.
+
+The operator must not delete the external PostgreSQL database, `dch-database-config`, or original Alauda Connection Secrets. Verify this in a non-production cluster before using the procedure operationally.
