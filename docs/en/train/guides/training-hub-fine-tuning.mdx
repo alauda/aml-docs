@@ -66,7 +66,7 @@ Pre-tokenized datasets with `input_ids` / `labels` are supported via `use_proces
 
 ## Run the example notebooks
 
-The comprehensive notebooks are TrainJob submission notebooks. From a Workbench checkout, set `TRAINING_MODE=cpu` to validate local sample data only, or set `TRAINING_MODE=gpu` with `TRAINING_NAMESPACE`, `TRAINING_PVC`, model/data paths, and an existing CUDA `TrainingRuntime` to submit a real job. They use the Workbench service-account token instead of requiring `kubectl` or importing TrainingHub in the notebook kernel.
+The comprehensive notebooks are TrainJob submission notebooks. From a Workbench checkout, set `TRAINING_MODE=gpu` with `TRAINING_NAMESPACE`, `TRAINING_PVC`, model/data paths, and an existing CUDA `TrainingRuntime` to submit a real job. They use the Workbench service-account token instead of requiring `kubectl` or importing TrainingHub in the notebook kernel.
 
 Download into your Workbench and execute cell-by-cell:
 

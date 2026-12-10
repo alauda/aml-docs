@@ -40,15 +40,6 @@ print(json.dumps({
     "runtime": os.environ.get("TRAINING_BACKEND", ""),
 }, sort_keys=True), flush=True)
 
-if mode == "cpu":
-    output_path.mkdir(parents=True, exist_ok=True)
-    (output_path / "cpu-validation.json").write_text(
-        json.dumps({"algorithm": algorithm, "status": "inputs-validated"}) + "\n",
-        encoding="utf-8",
-    )
-    print("CPU mode validated the TrainJob inputs; no accelerator training was run.", flush=True)
-    raise SystemExit(0)
-
 if mode not in {"gpu", "npu"}:
     raise ValueError("TRAINING_MODE must be cpu, gpu, or npu")
 
