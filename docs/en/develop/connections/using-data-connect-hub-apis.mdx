@@ -1,0 +1,78 @@
+---
+weight: 45
+title: Use Data Connect Hub APIs
+---
+
+# Use Data Connect Hub APIs
+
+The initial integration provides REST and in-cluster Arrow Flight access. It does not provide a DCH UI.
+
+## REST endpoint
+
+From a workload in the cluster, use:
+
+```text
+https://dch-rest-service.data-connect-hub-system.svc.cluster.local:8443
+```
+
+Use a Kubernetes bearer token and the project namespace as `X-Tenant-Id`:
+
+```bash
+TOKEN="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
+TENANT_NAMESPACE="<project-namespace>"
+
+curl --fail --cacert /etc/dch-ca/rest-ca.crt \
+  -H "Authorization: Bearer ${TOKEN}" \
+  -H "X-Tenant-Id: ${TENANT_NAMESPACE}" \
+  "https://dch-rest-service.data-connect-hub-system.svc.cluster.local:8443/api/v1alpha1/data/connections"
+```
+
+The API uses Kubernetes TokenReview and SubjectAccessReview. A valid token without a DCH resource permission returns `403`; a missing or invalid token returns `401`.
+
+## Python SDK with separate endpoints
+
+The downstream SDK supports separate REST and Flight endpoints because the in-cluster services have different DNS names:
+
+```python
+from pathlib import Path
+from data_connect_hub import DataConnectClient
+
+client = DataConnectClient(
+    endpoint="dch-rest-service.data-connect-hub-system.svc.cluster.local:8443",
+    flight_endpoint="dch-default-flight.data-connect-hub-system.svc.cluster.local:8443",
+    ca_cert="/etc/dch-ca/rest-ca.crt",
+    flight_ca_cert="/etc/dch-ca/flight-ca.crt",
+    token_provider=lambda: Path(
+        "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    ).read_text().strip(),
+    tenant_id="<project-namespace>",
+)
+
+with client:
+    connections = client.list_connections()
+```
+
+Mount only public CA certificates into the workload. Never set `insecure=True` in production.
+
+## Permissions
+
+A project caller needs a DCH read role for listing metadata and reading data. A workload ServiceAccount needs the permissions required by its operation. DCH resolves credentials from the original project Secret and does not return credential values to the caller.
+
+Use the authentication and authorization guide for the complete RoleBinding examples:
+
+- [DCH authentication and authorization](https://code.alauda.io/mlops/data-connect-hub-operator/-/blob/odh-3.6/docs/user-guide/auth.md)
+- [Alauda Connection synchronization](./data-connect-hub.mdx)
+
+## Skipper REST route
+
+The AML Skipper route is disabled in the initial operator bundle. Do not enable `--external-rest` until Skipper trusts the DCH service CA and forwards the caller bearer token. When those gates pass, the public prefix is:
+
+```text
+/clusters/<cluster>/aml/data-connect-hub/api/v1alpha1/data/
+```
+
+The route is HTTPS REST only. It does not publish Flight registration, metrics, or credential export. External Arrow Flight through Skipper is not supported. Use direct in-cluster Flight access:
+
+```text
+grpc+tls://dch-default-flight.data-connect-hub-system.svc.cluster.local:8443
+```

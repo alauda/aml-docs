@@ -1,0 +1,61 @@
+---
+weight: 40
+title: Data Connect Hub Connections
+---
+
+# Data Connect Hub Connections
+
+The Alauda Connection Secret remains the source of truth. The DCH operator mirrors compatible Connection metadata into DCH without copying Secret values into the DCH database.
+
+## Compatible Connection types
+
+The initial integration mirrors only these providers. Other connectors, including Milvus, Elasticsearch, Neo4j, OCI, and HuggingFace, are not mirrored until their Alauda field mapping is validated.
+
+| Provider | DCH connector | Required Secret keys |
+|---|---|---|
+| S3-compatible object storage | `s3` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT`, `AWS_S3_BUCKET` |
+| PostgreSQL | `postgres` | `URI` |
+| PGVector | `postgres` | `URI` |
+| URI | `uri` | `URI` |
+
+OCI registry and HuggingFace model-serving Connections remain normal Alauda Connections and are not copied into DCH.
+
+## Automatic synchronization
+
+Compatible Connections are synchronized automatically when the DCH application is Ready. The synchronization records:
+
+- project namespace;
+- original Secret name and UID;
+- Connection type mapping;
+- DCH connection ID;
+- display name.
+
+The controller submits only a Kubernetes Secret reference to DCH. It does not read or copy the Secret data into the DCH metadata database. DCH workloads read the original Secret using namespace-scoped RoleBindings.
+
+Connection changes are reconciled as follows:
+
+- create: create a DCH metadata connection with the original Secret reference;
+- Secret rotation: keep the reference unchanged and use the updated Secret;
+- display-name or type change: update the mirror mapping and replace the old DCH metadata record;
+- deletion: remove the DCH metadata record but not the Alauda Secret;
+- unsupported type or incomplete fields: leave the Connection unchanged and report the reason in operator logs.
+
+Automatic synchronization is a backend feature. No additional Connection page or UI switch is installed.
+
+## Verify a mirror
+
+The operator stores non-secret mapping state in `dch-acp-connection-mirrors` in `data-connect-hub-system`:
+
+```bash
+kubectl -n data-connect-hub-system get configmap dch-acp-connection-mirrors -o yaml
+kubectl -n data-connect-hub-system logs deployment/data-connect-hub-operator
+```
+
+Do not print or export Secret data while troubleshooting. The operator reads Secret key names to decide compatibility and does not write those values to DCH or its logs.
+
+## Troubleshooting
+
+- If a mirror is not created, check that the Secret has `cpaas.io/dashboard: "true"`, `cpaas.io/connection-type-ref`, a supported protocol, and all required keys. Missing keys are reported by name in the operator log.
+- If the DCH API is unavailable, normal Alauda Connection management continues; the operator retries synchronization.
+- If data access returns `403`, bind the caller to the generated `dch-read` Role in the project namespace. The operator grants `get` on the original Secret only to `dch-rest-service-sa` and `dch-default-flight-sa`.
+- If the DCH database is restored, the operator recreates missing mirror records from the existing Alauda Secrets. It does not delete those Secrets.
