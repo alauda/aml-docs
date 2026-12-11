@@ -139,6 +139,8 @@ To submit the job, change `TRAINING_MODE` to `gpu` or `npu`, then rerun the same
 
 Set `TRAINING_DEVICE` to the resource name exposed by the cluster device plugin. The sample requests one device in both requests and limits. Examples: `nvidia.com/gpu`, `nvidia.com/gpualloc`, `huawei.com/Ascend910`, or `huawei.com/Ascend910B4`.
 
+Each sample command below writes a two-line dataset. Run the `cat` command in a pod where the shared PVC is mounted at `/mnt/training`.
+
 ```bash
 export TRAINING_NAMESPACE=kubeflow-admin-cpaas-io
 export TRAINING_PVC=training-data
@@ -149,6 +151,11 @@ export TRAINING_DEVICE="nvidia.com/gpu"
 export MODEL_PATH=/mnt/training/models/Qwen2.5-7B-Instruct
 export DATA_PATH=/mnt/training/data/sft_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/sft-demo
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"What is a Workbench?"},{"role":"assistant","content":"A Workbench is a persistent environment for data science."}]}
+{"messages":[{"role":"user","content":"Where do TrainJobs run?"},{"role":"assistant","content":"TrainJobs run on cluster nodes, not in the Workbench kernel."}]}
+EOF
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb
 
@@ -157,6 +164,11 @@ export DATA_PATH=/mnt/training/data/domain_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/osft-demo
 export UNFREEZE_RANK_RATIO=0.25
 export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"Explain our domain term."},{"role":"assistant","content":"Use the approved domain definition."}]}
+{"messages":[{"role":"user","content":"Which name is canonical?"},{"role":"assistant","content":"Use the name recorded in the domain glossary."}]}
+EOF
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb
 
@@ -164,6 +176,11 @@ jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout
 export DATA_PATH=/mnt/training/data/sft_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/qlora-demo
 export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"Give a short answer."},{"role":"assistant","content":"A short answer."}]}
+{"messages":[{"role":"user","content":"Name one training method."},{"role":"assistant","content":"LoRA trains a small adapter."}]}
+EOF
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb
 
@@ -172,6 +189,11 @@ export MODEL_PATH=/mnt/training/models/Qwen2.5-7B
 export DATA_PATH=/mnt/training/data/cpt_corpus.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/cpt-demo
 export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"text":"A raw domain document is one JSONL object under the text field."}
+{"text":"Continued pre-training uses unlabeled text instead of chat turns."}
+EOF
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb
 
@@ -180,6 +202,11 @@ export MODEL_PATH=/mnt/training/models/Qwen2.5-1.5B-Instruct
 export DATA_PATH=/mnt/training/data/dpo_preference.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/dpo-demo
 export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"prompt":"What is a safe secret-handling rule?","chosen":"Store it in a secret manager.","rejected":"Put it in source code."}
+{"prompt":"How should a token be shared?","chosen":"Inject it from a Kubernetes Secret.","rejected":"Paste it into the notebook."}
+EOF
 jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
 ```
