@@ -13,7 +13,7 @@ For a new installation, see [Install Volcano](./install).
 1. Back up the workload configuration that you need to retain.
 2. Go to `Administrator` -> `Marketplace` -> `Cluster Plugins`, switch to the target cluster, and uninstall the Volcano v1.15.0 Cluster Plugin.
 3. Confirm that the plugin no longer appears as installed.
-4. Delete any remaining VolcanoJob, PodGroup, Queue, and JobFlow resources that you do not want to retain.
+4. Delete any remaining VolcanoJob, PodGroup, Queue, and JobFlow resources that you do not want to retain. Uninstalling the Cluster Plugin does not delete these resources, so delete them before installing the Operator. Resources left in the cluster are not removed by the Operator installation.
 5. Install `volcano-operator` v1.16.0 by following [Install Volcano](./install).
 
-Perform this change during a maintenance window. Uninstalling the Cluster Plugin does not delete workload resources.
+Perform this change during a maintenance window. The Operator installation does not remove workload resources left by the Cluster Plugin.

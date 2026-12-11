@@ -22,18 +22,25 @@ Before you begin, make sure the following prerequisites are met:
 
 1. An ACP environment is available and running.
 2. Alauda AI Platform is already deployed. Alauda AI 2.3 or later is required for the v26.3.0 operator set.
-3. Alauda AI Platform Inference Management is installed.
-4. ASM is deployed in the workload cluster where Kubeflow will run. If ASM is not already installed, deploy it before continuing. ASM v1 is deprecated. Use ASM v2 whenever possible.
+3. Install Alauda Build of Envoy AI Gateway in the workload cluster. Verify that the operator can reconcile `EnvoyGatewayCtl` resources and that the cluster serves `GatewayClass` and `Gateway` at `v1` and `TCPRoute` at `v1alpha2`.
+4. Install Alauda Service Mesh (ASM) in the workload cluster where Kubeflow will run, if it is not already installed. ASM v1 is deprecated; use ASM v2 for new installations. See [Installing Alauda Service Mesh](https://docs.alauda.io/servicemesh/2.1/installing/installing-service-mesh/install-mesh.html) for the installation procedure and networking prerequisites.
+
+   > **Note:** If you plan to deploy Istio in CNI mode, check whether your workload cluster requires Multus. If required and not already installed, install the Multus plugin before installing the ASM v2 Operator.
 5. LeaderWorkerSet is installed and ready. LWS is normally managed by Alauda AI Platform through the `lws` component in the `default` `AmlCluster`; see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx). It is required only if you plan to deploy `kubeflow-trainer-operator`.
 6. The `oauth2-proxy` plugin is configured as described below.
 
-### Configure Dex Redirection
+### Configure the Dashboard Domain and Dex Redirection \{#configure-dashboard-domain-and-dex}
 
-> **Note:** Configure the platform access URL for Dex redirection before installing the `kfbase-operator` and creating its `KubeflowBase` CR. This step may update the platform CA certificate. If the certificate changes after you configure `oauth2-proxy`, the `oauth2-proxy` configuration may fail.
+Choose a domain you manage for the Kubeflow dashboard. Use the same hostname in the browser URL, the DNS record or client hosts entries, `spec.global.kubeflowHost`, and **Platform Access URLs**. Include the HTTPS port in both configuration values when the browser connects on a port other than `443`.
 
-In **Administrator** > **System Settings** > **Platform Parameters**, click **Edit** next to **Platform Access URLs** and add a redirect URL in the format `https://<your-kubeflow-domain>`, for example `https://kubeflow.example.com`.
+In **Administrator** > **System Settings** > **Platform Parameters**, click **Edit** next to **Platform Access URLs** and add the dashboard HTTPS URL. ACP uses this entry to configure the Dex client for the dashboard's `/oauth2/callback` URL.
 
-- `<your-kubeflow-domain>` must match `spec.global.kubeflowHost` in the `KubeflowBase` CR.
+| Access method | `spec.global.kubeflowHost` | Platform Access URLs | DNS or hosts target for `kubeflow.example.com` |
+| --- | --- | --- | --- |
+| HTTPS on port 443 | `kubeflow.example.com` | `https://kubeflow.example.com` | Gateway address or TCP load balancer address |
+| Direct Envoy Gateway NodePort, using example port 30443 | `kubeflow.example.com:30443` | `https://kubeflow.example.com:30443` | A reachable workload-cluster node IP |
+
+> **Note:** Set the platform access URL before configuring `oauth2-proxy` when the endpoint is known. For a dynamically assigned port, complete the [Envoy Gateway NodePort steps](#access-through-envoy-gateway-nodeport) after deployment. If changing **Platform Access URLs** updates the platform CA certificate, use the updated Dex CA certificate in the ASM configuration below.
 
 ### Configure the `oauth2-proxy` Plugin
 
@@ -143,14 +150,112 @@ Download the operator bundle packages for the following operators, then upload t
 
 ### 1. Deploy `kfbase-operator` (Kubeflow Base)
 
-In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. Wait for the deployment to finish.
+In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. The operator uses the platform's Dex endpoints by default. To use an alternative platform address or a different Dex instance, see the [Kubeflow FAQ](./faq.mdx#how-to-configure-kubeflow-to-use-an-alternative-platform-address-for-login).
 
-After deployment:
+:::info Note for `kfbase-operator` v26.3.6 and earlier
+If the Istio ingress gateway ServiceAccount, SDS Role, and RoleBinding are not already present, add the following in the YAML editor when creating the `KubeflowBase` CR so the operator creates them. If Istio already manages them, leave the setting at its default of `true`.
 
-- In **Administrator** > **System Settings** > **Platform Parameters**, verify that **Platform Access URLs** contains an address in the format `https://<your-kubeflow-domain>`, where `<your-kubeflow-domain>` matches `spec.global.kubeflowHost` in the `KubeflowBase` CR.
-- Configure DNS resolution, or add a local hosts entry, so that `<your-kubeflow-domain>` resolves to the IP address assigned to `kubectl -n istio-system get gateway kubeflow-external-gateway`.
+```yaml
+spec:
+  global:
+    useExistingIstioIngressGatewayResources: false
+```
+:::
 
-After deployment, the Kubeflow entry appears under **Tools** in Alauda AI Platform.
+Wait for the deployment to finish.
+
+After deployment, use the Gateway address, the Envoy Gateway NodePort, or the Istio ingress gateway NodePort to reach the dashboard. The browser URL must match the [dashboard domain and Dex configuration](#configure-dashboard-domain-and-dex).
+
+#### Access through Gateway API \{#access-through-gateway-api}
+
+:::info Note for `kfbase-operator` v26.3.6 and earlier
+These versions reuse the KServe Envoy Gateway controller rather than creating a dedicated one for Kubeflow. We recommend [access through the Istio ingress gateway NodePort](#access-through-the-istio-ingress-gateway-nodeport) for these versions instead of the steps below.
+:::
+
+The `KubeflowBase` instance creates `EnvoyGatewayCtl/kubeflow/envoy`. The Envoy Gateway operator provisions a dedicated controller and creates `GatewayClass/kubeflow-envoy` for it. `Gateway/kubeflow-external-gateway` in `istio-system` uses that class. Its `TCPRoute` resources forward ports `80` and `443` to the Kubeflow Istio ingress gateway, which handles HTTP redirects and TLS termination.
+
+1. Run these commands in the workload cluster to check the class and gateway, and find the assigned gateway address.
+
+   ```bash
+   kubectl -n kubeflow wait --for=condition=Deployed envoygatewayctl/envoy --timeout=120s
+   kubectl wait --for=condition=Accepted gatewayclass/kubeflow-envoy --timeout=120s
+   kubectl -n istio-system wait --for=condition=Programmed \
+     gateways.gateway.networking.k8s.io/kubeflow-external-gateway --timeout=120s
+   kubectl -n istio-system get gateways.gateway.networking.k8s.io kubeflow-external-gateway
+   ```
+
+2. Point your Kubeflow domain at the assigned address with a DNS record or a local hosts entry. Open `https://<your-kubeflow-domain>/` and sign in with your ACP account. The Kubeflow entry also appears under **Tools** in Alauda AI Platform.
+
+#### Access through the Envoy Gateway NodePort \{#access-through-envoy-gateway-nodeport}
+
+:::info Note for `kfbase-operator` v26.3.6 and earlier
+These versions reuse the KServe Envoy Gateway controller. The steps below assume a dedicated Kubeflow Envoy Gateway controller. For these versions, we recommend [access through the Istio ingress gateway NodePort](#access-through-the-istio-ingress-gateway-nodeport) instead.
+:::
+
+Use the HTTPS NodePort on the Service created by Envoy Gateway for `kubeflow-external-gateway`. You can use this method while the Service's external IP is pending.
+
+1. Find the Envoy Service and a workload-cluster node IP reachable from the browser.
+
+   ```bash
+   kubectl -n kubeflow get service \
+     -l gateway.envoyproxy.io/owning-gateway-name=kubeflow-external-gateway,gateway.envoyproxy.io/owning-gateway-namespace=istio-system
+   kubectl get nodes -o wide
+   ```
+
+   In the Service's `PORT(S)` column, a value such as `443:30443/TCP` means the HTTPS NodePort is `30443`. Use the port allocated on your cluster.
+
+2. Point the dashboard hostname at the reachable node IP using your DNS or hosts configuration. In the `KubeflowBase` CR, set `spec.global.kubeflowHost` to the hostname and port, for example `kubeflow.example.com:30443`. In **Platform Parameters** > **Platform Access URLs**, add the matching HTTPS URL, for example `https://kubeflow.example.com:30443`. The browser connects to the same hostname and port that Dex uses for the callback.
+
+3. Once the `KubeflowBase` update has reconciled, check that the Istio ingress certificate covers the DNS hostname. If the installed chart adds the NodePort to the generated certificate names, correct them and verify the certificate again after upgrading the operator. For `kubeflow.example.com`, run the following command.
+
+   ```bash
+   kubectl -n istio-system patch certificate kubeflow-gateway-cert --type=merge \
+     -p '{"spec":{"commonName":"kubeflow.example.com","dnsNames":["kubeflow.example.com"]}}'
+   ```
+
+4. Restart `oauth2-proxy` so it loads the updated callback URL.
+
+   ```bash
+   kubectl -n kubeflow-oauth2-proxy rollout restart deployment/oauth2-proxy
+   kubectl -n kubeflow-oauth2-proxy rollout status deployment/oauth2-proxy
+   ```
+
+5. Open the dashboard sign-in page using the hostname and HTTPS NodePort, for example `https://kubeflow.example.com:30443/oauth2/sign_in?rd=%2F`. If the gateway uses a self-signed certificate, configure the browser to trust it before signing in.
+
+#### Access through the Istio ingress gateway NodePort \{#access-through-the-istio-ingress-gateway-nodeport}
+
+Use this alternative when you expose the dashboard directly through Istio. Configure the same Dex redirect URL, Istio authorization, and TLS certificate for the Kubeflow domain.
+
+1. In the workload cluster, wait for the Kubeflow Istio ingress deployment, then apply a `NodePort` Service that selects its pods and exposes only the HTTPS port.
+
+   ```bash
+   kubectl -n istio-system rollout status deployment/kubeflow-istio-ingressgateway
+   kubectl apply -f - <<'EOF'
+   apiVersion: v1
+   kind: Service
+   metadata:
+     name: kubeflow-istio-ingressgateway-nodeport
+     namespace: istio-system
+   spec:
+     type: NodePort
+     selector:
+       app: kubeflow-istio-ingressgateway
+       istio: kubeflow-ingressgateway
+     ports:
+       - name: https
+         port: 443
+         targetPort: 8443
+   EOF
+   ```
+
+2. Find the allocated HTTPS NodePort and a workload-cluster node IP reachable by your TCP load balancer.
+
+   ```bash
+   kubectl -n istio-system get service kubeflow-istio-ingressgateway-nodeport
+   kubectl get nodes -o wide
+   ```
+
+3. Configure the TCP load balancer to forward port `443` to the node IP and HTTPS NodePort, with TLS passed through to Istio. Point your Kubeflow domain at the load balancer. Open `https://<your-kubeflow-domain>/` and sign in. Using the configured hostname on port `443` keeps the browser URL, TLS certificate, and OAuth callback URL aligned.
 
 For upgrade-specific actions, see [Upgrade Kubeflow Operators](./upgrade).
 

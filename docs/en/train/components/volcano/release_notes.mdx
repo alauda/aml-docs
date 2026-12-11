@@ -33,4 +33,6 @@ See [Upgrade Volcano](./upgrade) for the procedure.
 
 ## Known Issues
 
-No errata is currently published for this release. Removing either the Cluster Plugin or the Operator does not delete existing VolcanoJob, PodGroup, Queue, or JobFlow resources.
+No errata is currently published for this release.
+
+Removing the Operator does not delete existing VolcanoJob, PodGroup, Queue, or JobFlow resources. Delete the resources you do not want to retain before uninstalling. See [Install Volcano](./install#uninstall-volcano).
