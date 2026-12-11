@@ -88,7 +88,7 @@ In this layout:
 - **AI workload placement**: AI workloads select GPU or NPU nodes through node selectors, and tolerate the taint through tolerations:
   - Inference services use a Hardware Profile. See [Schedule Workloads to Specific GPU Nodes](../administer/hardware_profile/schedule_to_specific_gpu_nodes.mdx).
   - Kueue-managed training jobs use a `ResourceFlavor` with `nodeLabels` and `tolerations`. See [Configure Quotas](../train/quota_scheduling/config_quotas.mdx).
-  - Workbench instances use the `nodeSelector` and `tolerations` in the `podConfig` options of a `WorkspaceKind`. See [Bring Your Own Workbench Images](../develop/workbench/byo_workbench_images.mdx).
+  - Workbench instances use the `nodeSelector` and `tolerations` in the `podConfig` options of a `WorkspaceKind`. See [Bring Your Own Workbench Images](../train/workbench/byo_workbench_images.mdx).
 - **Multi-node features**: multi-node inference (for example, llm-d multi-node deployments) and multi-node training require at least 2 GPU or NPU nodes, a high-speed interconnect between them, and storage that several nodes can mount at the same time. See [Storage planning](#storage_planning).
 
 :::note
