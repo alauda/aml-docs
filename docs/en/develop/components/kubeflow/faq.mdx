@@ -15,9 +15,9 @@ kubectl label --overwrite ns [NAMESPACE_NAME] pod-security.kubernetes.io/warn=ba
 
 > NOTE: You may need to consult your cluster admin to make sure changing the PSA is acceptable.
 
-## How to Configure Kubeflow to Use an Alternative Platform Address for Login?
+## How to Configure Kubeflow to Use an Alternative Platform Address for Login? \{#how-to-configure-kubeflow-to-use-an-alternative-platform-address-for-login}
 
-In some environments, the platform access address is configured as an internal network address, and users need to log in through an "Alternative Platform Address." In this scenario, while the OIDC issuer remains based on the original platform address, the login page URL must be updated to the alternative address.
+If users need to sign in through an alternative platform address, or if you use a different Dex instance, configure the OIDC endpoints explicitly. For an alternative address that points to the same Dex instance, keep the original issuer URL if it is still the issuer advertised by Dex, and set the login URL to the address users can reach.
 
 ### v26.3.0 and later (OLM operator install)
 
@@ -29,15 +29,20 @@ Steps:
   kubectl get kubeflowbase -A
   ```
 
-- **Edit the `KubeflowBase` CR**. Add `oidcAuthURL` under `spec.global`. Replace `<Alternative-Platform-Address>` with the actual alternative address.
+- **Edit the `KubeflowBase` CR**. Set all five fields directly under `spec`, not under `spec.global`. The following example uses an alternative login address for the same Dex instance:
 
   ```yaml
   spec:
-    global:
-      oidcAuthURL: https://<Alternative-Platform-Address>/dex/auth
+    oidcProvider: https://platform.example.com/dex
+    oidcAuthURL: https://login.example.com/dex/auth
+    oidcRedeemURL: https://platform.example.com/dex/token
+    oidcJwksURL: https://platform.example.com/dex/keys
+    oidcLogoutURL: https://platform.example.com/dex/logout
   ```
 
-  The kfbase-operator's helm-operator reconcile loop applies the change to the underlying chart release.
+  Use the issuer advertised by Dex for `oidcProvider`, the browser-reachable authorization endpoint for `oidcAuthURL`, and the actual token, JWKS, and logout endpoints for the remaining fields. If you use a different Dex instance, use that instance's endpoint URLs and make sure its OAuth client credentials match those used by Kubeflow. Register the dashboard's `/oauth2/callback` URL with that client, including the port if it is not `443`.
+
+  The `kfbase-operator` applies the change when it reconciles the release.
 
 - **Restart the OAuth2 Proxy** in the target cluster:
 
