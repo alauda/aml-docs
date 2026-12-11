@@ -53,7 +53,7 @@ Do not save the token in the notebook or repository. Terminal exports are inheri
 
 ## Choose a cluster solution
 
-Open the sample notebooks from the checkout in JupyterLab. These recipes can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells. For example, the JobSet and MPI samples need a configured `kubectl` and an existing test namespace, even though the jobs themselves run on CPUs.
+Open the sample notebooks from the checkout in JupyterLab. These recipes can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells. For example, the JobSet and MPI samples need `kubectl` in the Workbench and an existing test namespace, even though the jobs themselves run on CPUs. They use the Workbench service-account token when no kubeconfig is configured.
 
 ### ML model training
 
