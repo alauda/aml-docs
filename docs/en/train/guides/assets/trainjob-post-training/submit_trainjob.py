@@ -101,6 +101,11 @@ def _trainjob(
         command = ["python"]
         args = ["/opt/trainjob/trainjob_post_training.py"]
     target_job = os.environ.get("TRAINING_TARGET_JOB", "node")
+    device = os.environ.get("TRAINING_DEVICE", "").strip()
+    resources = None
+    if device:
+        quantity = os.environ.get("TRAINING_DEVICE_QUANTITY", "1")
+        resources = {"requests": {device: quantity}, "limits": {device: quantity}}
     volume = {
         "name": "training-storage",
         "persistentVolumeClaim": {"claimName": pvc_name},
@@ -151,6 +156,7 @@ def _trainjob(
                 "command": command,
                 "args": args,
                 "env": container_env,
+                **({"resourcesPerNode": resources} if resources else {}),
             },
         },
     }
