@@ -100,6 +100,11 @@ def _trainjob(
     else:
         command = ["python"]
         args = ["/opt/trainjob/trainjob_post_training.py"]
+    target_job = os.environ.get("TRAINING_TARGET_JOB", "node")
+    volume = {
+        "name": "training-storage",
+        "persistentVolumeClaim": {"claimName": pvc_name},
+    } if pvc_name else {"name": "training-storage", "emptyDir": {}}
     return {
         "apiVersion": "trainer.kubeflow.org/v1alpha1",
         "kind": "TrainJob",
@@ -112,24 +117,19 @@ def _trainjob(
             },
             "podTemplateOverrides": [
                 {
-                    "targetJobs": ["trainer"],
+                    "targetJobs": [target_job],
                     "spec": {
                         "volumes": [
                             {
                                 "name": "post-training-code",
                                 "configMap": {"name": code_configmap},
                             },
-                            {
-                                "name": "training-storage",
-                                "persistentVolumeClaim": {"claimName": pvc_name},
-                            },
+                            volume,
                         ],
                         "containers": [
                             {
                                 "name": "node",
-                                "command": command,
-                                "args": args,
-                                "env": container_env,
+                                "env": [],
                                 "volumeMounts": [
                                     {
                                         "name": "post-training-code",
@@ -146,7 +146,12 @@ def _trainjob(
                     },
                 }
             ],
-            "trainer": {"numNodes": int(os.environ.get("TRAINING_NNODES", "1"))},
+            "trainer": {
+                "numNodes": int(os.environ.get("TRAINING_NNODES", "1")),
+                "command": command,
+                "args": args,
+                "env": container_env,
+            },
         },
     }
 
@@ -190,7 +195,7 @@ def submit_trainjob(
     return job["metadata"]["name"]
 
 
-def wait_for_trainjob(name: str, timeout: int = 900) -> dict[str, Any]:
+def wait_for_trainjob(name: str, timeout: int = 7200) -> dict[str, Any]:
     namespace = _namespace()
     path = f"/apis/trainer.kubeflow.org/v1alpha1/namespaces/{urllib.parse.quote(namespace)}/trainjobs/{urllib.parse.quote(name)}"
     deadline = time.monotonic() + timeout

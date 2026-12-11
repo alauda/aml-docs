@@ -14,7 +14,7 @@ Connect to an existing JupyterLab Workbench with **Standard Data Science**, or [
 
 ```bash
 git clone --depth 1 https://github.com/alauda/aml-docs.git && cd aml-docs && \
-  jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+  jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
     docs/en/train/guides/notebooks/local-iris-classification.ipynb
 ```
 
@@ -116,7 +116,7 @@ export TRAINING_MODE=gpu  # or npu where a validated CANN runtime exists
 export MODEL_PATH=/mnt/training/models/Qwen2.5-7B-Instruct
 export DATA_PATH=/mnt/training/data/sft_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/sft-demo
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb
 
 # OSFT: domain chat JSONL. GPU only; this catalog has no validated NPU runtime.
@@ -124,14 +124,14 @@ export DATA_PATH=/mnt/training/data/domain_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/osft-demo
 export UNFREEZE_RANK_RATIO=0.25
 export TRAINING_MODE=gpu
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb
 
 # LoRA / QLoRA: chat JSONL. QLoRA requires TRAINING_MODE=gpu.
 export DATA_PATH=/mnt/training/data/sft_chat.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/qlora-demo
 export TRAINING_MODE=gpu
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb
 
 # Continued pre-training: raw-text JSONL and a base model. GPU only in this notebook.
@@ -139,7 +139,7 @@ export MODEL_PATH=/mnt/training/models/Qwen2.5-7B
 export DATA_PATH=/mnt/training/data/cpt_corpus.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/cpt-demo
 export TRAINING_MODE=gpu
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb
 
 # DPO: prompt/chosen/rejected JSONL. Use gpu, or npu with LLaMA-Factory CANN.
@@ -147,7 +147,7 @@ export MODEL_PATH=/mnt/training/models/Qwen2.5-1.5B-Instruct
 export DATA_PATH=/mnt/training/data/dpo_preference.jsonl
 export OUTPUT_PATH=/mnt/training/checkpoints/dpo-demo
 export TRAINING_MODE=gpu
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=120 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
 ```
 
@@ -159,7 +159,7 @@ The Qwen3 demo submits a CPU `TrainJob`. The job initializes a tiny, randomly we
 
 ```bash
 export TRAINING_NAMESPACE=kubeflow-admin-cpaas-io
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/qwen3-0.6b-cpu-lora-demo.ipynb
 ```
 
@@ -167,7 +167,7 @@ The MPI notebook submits a real CPU `TrainJob`. It calculates pi with OpenMPI on
 
 ```bash
 export NAMESPACE=your-test-namespace
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb
 ```
 
@@ -177,7 +177,7 @@ The JobSet notebook also runs real two-node CPU PyTorch training, but it submits
 
 ```bash
 export NAMESPACE=your-test-namespace
-jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=660 \
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
   docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb
 ```
 
