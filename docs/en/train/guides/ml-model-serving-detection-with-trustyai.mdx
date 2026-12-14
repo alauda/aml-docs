@@ -12,7 +12,7 @@ This guide uses a binary classifier with an explicitly defined decision output. 
 
 - A ready [KServe InferenceService](../../deploy/inference_service/guides/create_inference_service_cli.mdx) using `spec.predictor.model.storageUri`, and a [TrustyAI Service](../../evaluate_safety/components/trustyai/deploy_tas.mdx) in the same namespace. Check that its PVC is bound if using PVC storage.
 - Network access to the authenticated TAS endpoint, its trusted TLS CA, and a short-lived token for an authorized ServiceAccount. See the TAS API access instructions in [Bias and Drift Monitoring](../../monitor/bias_drift.mdx).
-- A working [Kubeflow Pipelines](../../develop/pipelines/kubeflow_pipelines.mdx) instance, an existing training job template, an approved versioned training dataset, a separate labeled holdout dataset, and versioned [model storage](../../deploy/model_management/model_storage.mdx) readable by KServe.
+- A working [Kubeflow Pipelines](../pipelines/kubeflow_pipelines.mdx) instance, an existing training job template, an approved versioned training dataset, a separate labeled holdout dataset, and versioned [model storage](../../deploy/model_management/model_storage.mdx) readable by KServe.
 - A pipeline runner image with the workload-specific scripts described below. Give the runner only the permissions it needs to create and inspect training jobs and candidate services, and to update the named live service. Keep credentials in Secrets or workload identities, not pipeline parameters.
 
 ## 1. Collect model decisions
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     compiler.Compiler().compile(fairness_pipeline, "fairness-remediation.yaml")
 ```
 
-Submit `fairness-remediation.yaml` in the KFP UI or use an authenticated [KFP SDK client](../../develop/pipelines/kubeflow_pipelines.mdx). The following assumes `client` is connected to KFP and the experiment and namespace already exist. Replace the example values with the approved inputs. Track `run.run_id` alongside the review record.
+Submit `fairness-remediation.yaml` in the KFP UI or use an authenticated [KFP SDK client](../pipelines/kubeflow_pipelines.mdx). The following assumes `client` is connected to KFP and the experiment and namespace already exist. Replace the example values with the approved inputs. Track `run.run_id` alongside the review record.
 
 ```python
 run = client.create_run_from_pipeline_package(

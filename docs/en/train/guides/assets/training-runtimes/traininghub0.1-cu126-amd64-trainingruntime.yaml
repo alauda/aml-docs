@@ -36,8 +36,11 @@ spec:
                         - -c
                         - |
                           import torch, trl, peft, bitsandbytes, deepspeed
+                          import training_hub
+                          from training_hub import lora_sft, osft, sft
                           print(f"torch={torch.__version__} cuda={torch.cuda.is_available()}")
-                          print(f"trl={trl.__version__} peft={peft.__version__} bnb={bitsandbytes.__version__} deepspeed={deepspeed.__version__}")
+                          print(f"training_hub={getattr(training_hub, '__version__', 'unknown')} trl={trl.__version__} peft={peft.__version__} bnb={bitsandbytes.__version__} deepspeed={deepspeed.__version__}")
+                          print("TrainingHub entrypoints ok", sft.__name__, osft.__name__, lora_sft.__name__)
                           if torch.cuda.is_available():
                               from peft import LoraConfig
                               cfg = LoraConfig(r=4, lora_alpha=8, lora_dropout=0.05, target_modules=["q_proj","v_proj"])

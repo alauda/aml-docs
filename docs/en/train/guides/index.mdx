@@ -2,13 +2,62 @@
 weight: 10
 ---
 
-# Training, fine-tuning, and evaluation solutions
+# Training Solutions
 
-Each solution has an introduction page (`.mdx`), and interactive Workbench solutions also include a runnable notebook (`.ipynb`). Download the notebooks linked in the tables below and run them in a Workbench with the accelerator shown in the table. Keep the adjacent `assets/` directory when a solution uses manifests or source files.
+Start with a CPU demo in Workbench, then choose a cluster recipe for model training, fine-tuning, or evaluation.
 
-## ML model training
+## Run your first training demo in Workbench
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+The [Iris classification notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) trains a small model, measures its accuracy on a held-out test set, and predicts the species of an example flower.
+
+Connect to an existing JupyterLab Workbench with **Standard Data Science**, or [create a Workbench](../workbench/create_workbench.mdx) with that image if needed. No GPU is required. Open **File > New > Terminal** in JupyterLab, then clone the repository and run the notebook:
+
+```bash
+git clone --depth 1 https://github.com/alauda/aml-docs.git && cd aml-docs && \
+  jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+    docs/en/train/guides/notebooks/local-iris-classification.ipynb
+```
+
+If you already have a checkout, run just the `jupyter nbconvert` command from its root.
+
+The command prints the executed notebook to your terminal, including this example output:
+
+```text
+Training samples: 120
+Test samples: 30
+Test accuracy: 0.933
+Example prediction: setosa
+```
+
+Once the repository is cloned and the Workbench is running, the demo uses only local files: the notebook is in the checkout and the Iris dataset ships with the preinstalled scikit-learn. It does not download packages, data, or models. For an air-gapped Workbench, use an internal Git mirror or upload the checkout instead of cloning from GitHub.
+
+## Set up MLflow tracking (optional for the Iris demo) \{#mlflow-tracking}
+
+Skip this step to run the Iris notebook without logging. If a recipe requires MLflow, or if you want to log the Iris demo's accuracy, complete this setup before running the notebook:
+
+1. Verify that [MLflow is installed](../components/mlflow/install.mdx) and reachable from your Workbench. Use an existing workspace or ask your administrator to create one for your team. On Alauda AI Platform, an MLflow workspace is a Kubernetes namespace labeled `mlflow-enabled=true` by default. The identity that logs metrics must have permission to create experiments and runs there. See [MLflow Workspaces and Access Control](../../administer/multi_tenant/mlflow_workspaces.mdx).
+2. [Obtain a Dex ID token](../experiment_tracking/mlflow-python-sdk.mdx#get-a-token) for that identity. In the **same Workbench terminal** where you will run `jupyter nbconvert`, set the following variables. Replace `team-a` and `training-demos` with your workspace namespace and experiment name. Use your installation's OAuth-protected tracking URL if it differs from the default in-cluster URL.
+
+   ```bash
+   export MLFLOW_TRACKING_URI=http://mlflow-tracking-server.kubeflow:5000
+   export MLFLOW_WORKSPACE=team-a
+   export MLFLOW_EXPERIMENT_NAME=training-demos
+   read -r -s -p 'Dex ID token: ' MLFLOW_TRACKING_TOKEN
+   printf '\n'
+   export MLFLOW_TRACKING_TOKEN
+   ```
+
+3. For Iris, use a Workbench with a workspace-aware MLflow Python client (for example, `mlflow` 3.13.0). Run `export IRIS_LOG_TO_MLFLOW=1`, then rerun the `jupyter nbconvert` command above. The notebook logs `test_accuracy` and prints the run ID. In **Alauda AI Platform > Tools > MLflow**, select your workspace and experiment to view the run.
+
+Do not save the token in the notebook or repository. Terminal exports are inherited by `nbconvert` and its kernel, not by kernels launched from the JupyterLab UI or by training pods. For a cluster recipe, follow its instructions to configure the tracking URL, workspace, and experiment in the job manifest and inject the token from a Kubernetes Secret. For example, the [KubeRay MLflow recipe](./kuberay-training-with-mlflow.mdx) uses `ID_TOKEN` in its credentials cell to create the Secret. If you launch that notebook from this terminal, set `export ID_TOKEN="$MLFLOW_TRACKING_TOKEN"` before running it.
+
+## Choose a cluster solution
+
+Open the sample notebooks from the checkout in JupyterLab. These recipes can require cluster components, accelerators, credentials, or additional assets. Check each guide's prerequisites before running the cells. For example, the JobSet and MPI samples need `kubectl` in the Workbench and an existing test namespace, even though the jobs themselves run on CPUs. They use the Workbench service-account token when no kubeconfig is configured.
+
+### ML model training
+
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | Distributed PyTorch with Kubeflow Trainer v2 | [Quick start](./kubeflow-trainer-quick-start.md) | [MNIST](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kubeflow-trainer-mnist.ipynb) | [PyTorch/CANN runtime](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
 | Distributed PyTorch with Kubernetes JobSet | [JobSet DDP](./run-distributed-training-with-jobset.mdx) | [JobSet DDP](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb) | Use the same `torchrun` notebook with `torch_npu` and an Ascend runtime; see [NPU runtime guidance](./training-runtimes.mdx). |
@@ -16,9 +65,9 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 | MPI training with Trainer v2 | [MPI guide](./run-mpi-training-with-trainer-v2.mdx) | [MPI notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb) | Use the CANN MPI image and `huawei.com/Ascend910B`; see [NPU runtime guidance](./training-runtimes.mdx). |
 | YOLOv5 training and deployment | [YOLOv5 guide](./yolov5-training-and-triton-deployment.mdx) | Apply the `assets/yolov5/` manifests from the introduction | The introduction documents `torch_npu` and CANN serving paths. |
 
-## MLOps with pipelines and MLflow
+### MLOps with pipelines and MLflow
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | KubeRay training with MLflow | [KubeRay + MLflow](./kuberay-training-with-mlflow.mdx) | [Run and track experiments](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-mlflow.ipynb) | Use a Ray image built with CANN/`torch_npu`; the MLflow tracking steps are accelerator independent. |
 | KubeRay with Kueue and autoscaling | [Kueue and autoscaling](./kuberay-training-with-kueue-autoscaling.mdx) | [Autoscaling notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-kueue-autoscaling.ipynb) | Use an Ascend Ray worker image and `runtimeClassName: ascend`. |
@@ -26,21 +75,20 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 | Daily fine-tune, evaluate, and compare | [MLflow + TrustyAI pipeline](./fine-tuning-pipeline-with-mlflow-trustyai.mdx) | Run the KFP pipeline from the introduction | Replace the training component with LlamaFactory/MindSpeed and keep the MLflow and TrustyAI components. |
 | Detect group bias in a serving model and roll out a validated replacement | TrustyAI Service + Kubeflow Pipelines + KServe | [ML model serving detection](./ml-model-serving-detection-with-trustyai.mdx) | Use an Ascend-backed InferenceService and keep the evaluation pipeline unchanged. |
 
-## LLM fine-tuning and post-training
+### LLM fine-tuning and post-training
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | SFT, OSFT, QLoRA, and CPT with TrainingHub | [TrainingHub fine-tuning](./training-hub-fine-tuning.mdx) | [SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb), [OSFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb), [QLoRA](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb), [CPT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb) | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU or other non-CUDA accelerators. Implement the same algorithm on Ascend NPU with `llama-factory`, `torch_npu`, or [MindSpeed](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb). |
 | Fine-tuning with Kubeflow Trainer v2 | [Trainer v2 guide](./fine-tune-with-trainer-v2.mdx) | [LlamaFactory](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2.ipynb) | [MindSpeed-LLM](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
-| DPO preference optimization | [DPO notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/dpo-post-training-gpu-npu.ipynb) | [DPO notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/dpo-post-training-gpu-npu.ipynb) | Use the same preference data with `llama-factory` or MindSpeed on CANN. |
+| DPO preference optimization | [DPO TrainJob notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CUDA TrainJob](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CANN TrainJob](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) |
 | Workbench fine-tuning | [Workbench guide](./fine-tuning-using-notebooks.mdx) | Follow the VolcanoJob workflow in the introduction | Use the CANN Workbench recipe in [Fine-tune and pretrain on Ascend](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx). |
 | Fine-tune and pretrain on Ascend | [Ascend guide](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx) | Use the equivalent GPU LlamaFactory or TrainingHub notebook | [Qwen3 SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen3_finetune_verify.ipynb), [Qwen2.5 pretraining](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen25_pretrain_verify.ipynb), [MindSpore SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen3_0.6b_finetune_verify.ipynb) |
 | RL with verifiable rewards (GRPO) | [TrainingHub RLVR](./training-hub-rl-verifiable-rewards.mdx) | Run the `lora_grpo`/`verl` example from the introduction | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU. Implement GRPO/RLVR on Ascend NPU with `llama-factory`, `torch_npu`, or `MindSpeed` on CANN. |
-| Distributed GRPO, SFT, OSFT, and LoRA with KubeRay `RayJob` | [KubeRay distributed post-training](./kuberay-distributed-post-training.mdx) | Apply the `assets/kuberay-post-training/` RayJob manifests from the introduction | TrainingHub is CUDA-only; for Ascend NPU `RayJob` or `TrainJob` runs, use `llama-factory`, `torch_npu`, or `MindSpeed` on CANN. |
 
-## Evaluation and RAG
+### Evaluation and RAG
 
-| Solution | Introduction | NVIDIA GPU notebook | Ascend NPU notebook |
+| Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | Evaluate a served LLM with LM-Eval | [TrustyAI LMEvalJob](../../evaluate_safety/lm_eval.mdx) | Submit the `LMEvalJob`; evaluation runs against the service endpoint | Submit the same job against an Ascend-backed `InferenceService`. |
 | Prepare fine-tuning data with Docling and SDG Hub | [Docling + SDG](./prepare-finetune-data-with-docling-and-sdg.mdx) | [Data preparation notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/prepare-finetune-data-with-docling-and-sdg.ipynb) | Data preparation is device independent; point the teacher endpoint at an Ascend service. |
@@ -50,3 +98,121 @@ Each solution has an introduction page (`.mdx`), and interactive Workbench solut
 :::
 
 For checkpointing, preemption, GPU slicing, and runtime image details, see [Checkpointing and resuming](./checkpointing-and-resuming.mdx), [Preemptible TrainJobs](./preemptible-trainjobs-with-kueue.mdx), [GPU slicing](./gpu-slicing-with-dra.mdx), and [Training runtime images](./training-runtimes.mdx).
+
+## Appendix: run sample notebooks from a Workbench terminal
+
+Run these commands from the root of a cloned `aml-docs` checkout in a JupyterLab Workbench.
+
+### Submit sample training jobs with CPU only for the demo
+
+The Qwen3 demo submits a CPU `TrainJob`. The job initializes a tiny, randomly weighted Qwen3-shaped model with Transformers and runs two LLaMA-Factory LoRA steps. It demonstrates the training loop; it does not download or fine-tune the real Qwen3-0.6B checkpoint. Set `TRAINING_NAMESPACE` to a namespace where the Workbench can create the sample resources:
+
+```bash
+export TRAINING_NAMESPACE=kubeflow-admin-cpaas-io
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/qwen3-0.6b-cpu-lora-demo.ipynb
+```
+
+The MPI notebook submits a real CPU `TrainJob`. It calculates pi with OpenMPI on two CPU nodes and is not an LLM fine-tuning job:
+
+```bash
+export NAMESPACE=your-test-namespace
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb
+```
+
+The notebook needs `kubectl` in the Workbench, permission to create the sample `TrainingRuntime` and `TrainJob`, and two schedulable CPU nodes. It removes the sample resources when it succeeds.
+
+The JobSet notebook also runs real two-node CPU PyTorch training, but it submits a `JobSet`, not a `TrainJob`:
+
+```bash
+export NAMESPACE=your-test-namespace
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb
+```
+
+The [Iris notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) runs real CPU training directly in the Workbench kernel. It does not submit a TrainJob.
+
+### Submit sample training jobs on GPU or NPU
+
+To submit the job, change `TRAINING_MODE` to `gpu` or `npu`, then rerun the same notebook. The shared PVC must already contain the model and dataset at the paths below. GPU jobs use the CUDA TrainingHub or LLaMA-Factory runtime from [Training Runtime Images](./training-runtimes.mdx). NPU jobs use a validated LLaMA-Factory or MindSpeed CANN runtime.
+
+Set `TRAINING_DEVICE` to the resource name exposed by the cluster device plugin. The sample requests one device in both requests and limits. Examples: `nvidia.com/gpu`, `nvidia.com/gpualloc`, `huawei.com/Ascend910`, or `huawei.com/Ascend910B4`.
+
+Each sample command below writes a two-line dataset. Run the `cat` command in a pod where the shared PVC is mounted at `/mnt/training`.
+
+```bash
+export TRAINING_NAMESPACE=kubeflow-admin-cpaas-io
+export TRAINING_PVC=training-data
+export TRAINING_MODE=gpu  # or npu where a validated CANN runtime exists
+export TRAINING_DEVICE="nvidia.com/gpu"
+
+# SFT: chat JSONL. TrainingHub SFT requires gpu; npu uses LLaMA-Factory CANN.
+export MODEL_PATH=/mnt/training/models/Qwen2.5-7B-Instruct
+export DATA_PATH=/mnt/training/data/sft_chat.jsonl
+export OUTPUT_PATH=/mnt/training/checkpoints/sft-demo
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"What is a Workbench?"},{"role":"assistant","content":"A Workbench is a persistent environment for data science."}]}
+{"messages":[{"role":"user","content":"Where do TrainJobs run?"},{"role":"assistant","content":"TrainJobs run on cluster nodes, not in the Workbench kernel."}]}
+EOF
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb
+
+# OSFT: domain chat JSONL. GPU only; this catalog has no validated NPU runtime.
+export DATA_PATH=/mnt/training/data/domain_chat.jsonl
+export OUTPUT_PATH=/mnt/training/checkpoints/osft-demo
+export UNFREEZE_RANK_RATIO=0.25
+export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"Explain our domain term."},{"role":"assistant","content":"Use the approved domain definition."}]}
+{"messages":[{"role":"user","content":"Which name is canonical?"},{"role":"assistant","content":"Use the name recorded in the domain glossary."}]}
+EOF
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb
+
+# LoRA / QLoRA: chat JSONL. QLoRA requires TRAINING_MODE=gpu.
+export DATA_PATH=/mnt/training/data/sft_chat.jsonl
+export OUTPUT_PATH=/mnt/training/checkpoints/qlora-demo
+export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"messages":[{"role":"user","content":"Give a short answer."},{"role":"assistant","content":"A short answer."}]}
+{"messages":[{"role":"user","content":"Name one training method."},{"role":"assistant","content":"LoRA trains a small adapter."}]}
+EOF
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb
+
+# Continued pre-training: raw-text JSONL and a base model. GPU only in this notebook.
+export MODEL_PATH=/mnt/training/models/Qwen2.5-7B
+export DATA_PATH=/mnt/training/data/cpt_corpus.jsonl
+export OUTPUT_PATH=/mnt/training/checkpoints/cpt-demo
+export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"text":"A raw domain document is one JSONL object under the text field."}
+{"text":"Continued pre-training uses unlabeled text instead of chat turns."}
+EOF
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb
+
+# DPO: prompt/chosen/rejected JSONL. Use gpu, or npu with LLaMA-Factory CANN.
+export MODEL_PATH=/mnt/training/models/Qwen2.5-1.5B-Instruct
+export DATA_PATH=/mnt/training/data/dpo_preference.jsonl
+export OUTPUT_PATH=/mnt/training/checkpoints/dpo-demo
+export TRAINING_MODE=gpu
+mkdir -p /mnt/training/data
+cat > "$DATA_PATH" <<'EOF'
+{"prompt":"What is a safe secret-handling rule?","chosen":"Store it in a secret manager.","rejected":"Put it in source code."}
+{"prompt":"How should a token be shared?","chosen":"Inject it from a Kubernetes Secret.","rejected":"Paste it into the notebook."}
+EOF
+jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
+  docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
+```
+
+For NPU continued pre-training, use the dedicated [MindSpeed-LLM notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) instead of `TRAINING_MODE=npu` with the CPT notebook. Add `MLFLOW_TRACKING_URI`, `MLFLOW_WORKSPACE`, `MLFLOW_EXPERIMENT_NAME`, and `MLFLOW_TRACKING_TOKEN` to forward MLflow settings to a training job.
+
+### Training runtime images
+
+Choose the runtime image and device-plugin resource name from [Training Runtime Images](./training-runtimes.mdx). That page lists the CUDA and CANN images used by these samples and shows the resource keys for NVIDIA GPU, HAMI vGPU, standard Ascend, and HAMI vNPU device plugins.
