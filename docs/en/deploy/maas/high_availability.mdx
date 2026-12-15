@@ -33,7 +33,7 @@ kubectl -n kubeflow get pod -l cluster-name=acid-maas -L spilo-role -o wide
 Two instances survive a node failure only if they run on different nodes. The PostgreSQL Operator does not spread instances by default, and the spread cannot be set on a single PostgreSQL cluster: it is an Operator-wide setting. Before you use the `ha-cluster` flavor in production, enable pod anti-affinity on the Operator.
 
 :::warning
-The setting applies to every PostgreSQL cluster that the Operator manages. After the Operator restarts, each of those clusters is restarted once in a rolling manner. Plan the change in a maintenance window.
+The setting applies to every PostgreSQL cluster that the Operator manages. After the Operator restarts, each of those clusters is restarted once in a rolling manner, with one leader switchover. Plan the change in a maintenance window.
 :::
 
 <Steps>
@@ -67,15 +67,17 @@ By default the rule is required: an instance that cannot be placed on a node of 
 
 ### Restart the Operator
 
-The Operator reads its configuration only when it starts:
+The Operator reads its configuration only when it starts. Restart it by deleting its pod:
 
 ```bash
-kubectl -n pg-system rollout restart deploy/postgres-operator
+kubectl -n pg-system delete pod -l name=postgres-operator
 ```
+
+The Operator then updates each PostgreSQL StatefulSet and restarts its instances one by one, replicas first. It switches the leader over to a restarted replica before it restarts the old leader, so each cluster changes leader once.
 
 ### Verify
 
-The PostgreSQL StatefulSet carries the anti-affinity rule, and its instances run on different nodes:
+The PostgreSQL StatefulSet carries a `requiredDuringSchedulingIgnoredDuringExecution` rule on `kubernetes.io/hostname`, and its instances run on different nodes:
 
 ```bash
 kubectl -n kubeflow get sts acid-maas -o jsonpath='{.spec.template.spec.affinity.podAntiAffinity}'
