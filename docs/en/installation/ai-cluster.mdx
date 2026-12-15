@@ -89,7 +89,7 @@ In **Administrator** view:
 5. Wait for the `default` `AmlCluster` instance to appear, then edit it.
 6. Select **Deploy Flavor** from dropdown:
    1. `single-node` for non HA deployments.
-   2. `ha-cluster` for HA cluster deployments (**Recommended** for production).
+   2. `ha-cluster` for HA cluster deployments (**Recommended** for production). For MaaS, also spread the PostgreSQL instances over nodes as described in [MaaS High Availability](../deploy/maas/high_availability.mdx).
 7. Input a valid domain for **Domain** field.
 
     :::info

@@ -1,0 +1,96 @@
+---
+weight: 45
+---
+
+# MaaS High Availability
+
+This guide explains what a highly available MaaS deployment needs beyond the `ha-cluster` deploy flavor, with a focus on the MaaS PostgreSQL database.
+
+## Why PostgreSQL is on the inference path
+
+MaaS keeps API keys in its PostgreSQL database. Authorino caches a validated API key for 60 seconds by default; after that, the next request with the key is validated again against the database. While the database is unavailable, requests whose keys are no longer cached fail with `401`. About one minute into a database outage, almost every inference request fails.
+
+A single PostgreSQL instance is therefore a single point of failure for inference, not only for the console. With one instance, losing its node interrupts inference until PostgreSQL is rescheduled on another node and its volume is attached again, which took about 10 minutes in testing.
+
+## PostgreSQL instances
+
+The `ha-cluster` deploy flavor runs the MaaS PostgreSQL cluster (`acid-maas` in the `kubeflow` namespace) with 2 instances: a leader and a streaming replica. If the leader fails, the replica takes over automatically. The `single-node` flavor runs 1 instance and is intended for non-production use.
+
+| Event | Typical interruption with 2 instances |
+|:--|:--|
+| Leader pod deleted | Leader changes within seconds |
+| Planned switchover | Leader changes within about 20 seconds |
+| Leader node lost | Leader changes within about 40 seconds |
+
+Check the instances and their roles:
+
+```bash
+kubectl -n kubeflow get pod -l cluster-name=acid-maas -L spilo-role -o wide
+```
+
+## Prerequisite: spread the instances over nodes
+
+Two instances survive a node failure only if they run on different nodes. The PostgreSQL Operator does not spread instances by default, and the spread cannot be set on a single PostgreSQL cluster: it is an Operator-wide setting. Before you use the `ha-cluster` flavor in production, enable pod anti-affinity on the Operator.
+
+:::warning
+The setting applies to every PostgreSQL cluster that the Operator manages. After the Operator restarts, each of those clusters is restarted once in a rolling manner. Plan the change in a maintenance window.
+:::
+
+<Steps>
+
+### Find the Operator configuration
+
+The Operator reads its configuration from the ConfigMap named in the `CONFIG_MAP_NAME` environment variable of its `postgres-operator` container, in the Operator's namespace:
+
+```bash
+kubectl -n pg-system get deploy postgres-operator \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="postgres-operator")].env[?(@.name=="CONFIG_MAP_NAME")].value}'
+```
+
+If the ConfigMap does not exist, the Operator runs with its defaults, in which pod anti-affinity is disabled.
+
+### Enable pod anti-affinity
+
+Create the ConfigMap, or add the key to the existing one:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-operator
+  namespace: pg-system
+data:
+  enable_pod_antiaffinity: "true"
+```
+
+By default the rule is required: an instance that cannot be placed on a node of its own stays `Pending`. To let instances share a node when there are not enough nodes, also set `pod_antiaffinity_preferred_during_scheduling: "true"`.
+
+### Restart the Operator
+
+The Operator reads its configuration only when it starts:
+
+```bash
+kubectl -n pg-system rollout restart deploy/postgres-operator
+```
+
+### Verify
+
+The PostgreSQL StatefulSet carries the anti-affinity rule, and its instances run on different nodes:
+
+```bash
+kubectl -n kubeflow get sts acid-maas -o jsonpath='{.spec.template.spec.affinity.podAntiAffinity}'
+kubectl -n kubeflow get pod -l cluster-name=acid-maas -o wide
+```
+
+</Steps>
+
+## Other prerequisites
+
+PostgreSQL instances on different nodes are not enough on their own to survive a node failure:
+
+- **Replicated storage.** The PostgreSQL and Redis volumes must be replicated across nodes, for example Ceph with at least 3 OSDs on different nodes and pools with 3 replicas. If every volume depends on one node, losing that node blocks the surviving PostgreSQL instance as well.
+- **Redis spread over nodes.** The rate limiter uses Redis. Run the Redis master, its replica and the sentinels on different nodes, so that the sentinels can promote a new master when a node fails. If the master and the sentinels share a node, losing it stops every request at the rate limiter.
+
+## Data on failover
+
+Replication is asynchronous. When the leader fails, writes that were not yet replicated can be lost, such as an API key created in the last seconds or the latest usage rollup. Plan the database's backups as for any production PostgreSQL.
