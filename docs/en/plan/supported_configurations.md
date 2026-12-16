@@ -30,7 +30,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
 | Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
-| Alauda Build of Kubeflow Model Registry      | Operator       | v0.3.8-2                           | v0.3.8-2                         |
+| Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v0.3.8-2                         |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
 | Label Studio                                 | Helm Chart     | v1.21.0-2                          | v1.21.0-2                        |
 | Alauda AI Platform Gateway                   | Operator       | v0.6.0-2                           | v1.1.0-1                         |
@@ -75,7 +75,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
 | Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
-| Alauda Build of Kubeflow Model Registry      | Operator       | v0.3.8-2                           | v0.3.8-2                         |
+| Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v0.3.8-2                         |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
 | Label Studio                                 | Helm Chart     | v1.21.0-2                          | v1.21.0-2                        |
 | Alauda AI Platform Gateway                   | Operator       | v0.6.0-2                           | v1.1.0-1                         |
@@ -100,6 +100,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
    - Alauda Build of KServe → **Alauda AI Platform Inference Management**
    - Alauda Build of Serving Runtime → **Alauda AI Platform Serving Runtime**
    - Alauda Build of AI Gateway → **Alauda AI Platform Gateway**
+   - Alauda Build of Kubeflow Model Registry → **Alauda AI Platform Model Registry**
 2. **Deprecated components:** Alauda Build of Llama Stack, Dify Operator, Alauda Build of MCP Lifecycle Operator, Kagenti Operator, and Kagenti UI Operator are removed from Alauda AI Platform and no longer managed by `AmlCluster`. Agent-related capabilities have moved to the separate Alauda Agent Platform product.
 3. **New component since v2.8 Stable:** Alauda AI Platform NPU Serving Runtime includes vLLM-Ascend `v0.23.0` for inference workloads on Ascend chips.
 

@@ -48,6 +48,8 @@ Without CloudNativePG those two components do not become ready, and the console 
 kubectl get cluster -A
 ```
 
+On **ACP 4.0.x and 4.1.x**, also install the **Envoy Gateway** operator (v1.5.9 or later) and its console plugin first: those ACP versions do not include it, and the Alauda AI Platform Gateway (`envoyAIGateway`) is built as an extension of Envoy Gateway. ACP 4.2 and later ship it. See [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md).
+
 ## Uploading packages
 
 Upload the **Alauda AI Platform** package to the cluster where Alauda AI Platform will run. Follow [Upload Packages](./package-upload.mdx) to prepare `violet`, configure platform or external-registry credentials, and upload the package.
@@ -549,7 +551,7 @@ with the target language code and providing the translated
 - **Source of PVC**: Choose whether to reuse an existing PVC or create a new one. Use `CreateNew` to let the installation create the PVC.
 - **StorageClass Name**: StorageClass used when creating a new PVC.
 
-Saving the configuration installs the Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
+Saving the configuration installs the Alauda AI Platform Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
 
 ### Verification
 
