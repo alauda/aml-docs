@@ -572,52 +572,152 @@ default   Ready   True    Reconciled
 
 The **Catalog** feature in Alauda AI Platform ships with a set of built-in model OCI images that users can deploy as inference services from the Web Console. These images **must be imported into the OCI registry configured by Model Catalog before the Catalog can serve them**. Without this step, the installation completes successfully, but deploying a built-in model from the Catalog will later fail with `ImagePullBackOff`.
 
+Each built-in model already carries the reference it will be deployed from. In **Model Catalog**, open the model and read its artifact address, for example:
+
+```text
+oci://<registry-host>:<port>/mlops/modelcar-deepseek-v4-flash-w4a8-mtp:v0.1.0
+```
+
+The Catalog renders your own registry endpoint in that address (if it still shows the literal `${registry-address}` placeholder, substitute the registry you configured for Model Catalog). Everything after the registry endpoint is the destination you have to fill: project `mlops`, repository `modelcar-<name>`, and the tag the Catalog expects. The same repository and tag are published on Docker Hub under the `alaudadockerhub` organization (`docker.io/alaudadockerhub/modelcar-<name>:<tag>`). **Take the repository name and the tag from the Catalog entry** — a tag can change between catalog releases, so do not assume `v0.1.0`; the commands below write it as `<tag>`.
+
+Copy the images with `skopeo`. `--all` copies the whole multi-architecture index in one go, so both platforms land in Harbor from a single command.
+
 <Steps>
 
-### Obtaining the OCI image tarballs
+### Prerequisites
 
-Built-in model images are delivered as OCI archive tarballs (`.tar` files compliant with the OCI Image Layout Specification). Each tarball contains a multi-architecture image (`linux/amd64` + `linux/arm64`) for one model.
+1. `skopeo` is installed on the machine that runs the copy.
+2. Set the variables used by every command below:
 
-Download the tarballs from the Customer Portal Marketplace, or contact your Alauda support representative to obtain the package matching your Alauda AI Platform version.
+   ```bash
+   export REG=<harbor-address>:<port>                  # the registry endpoint Model Catalog points at
+   export AUTH='user:password'                         # Harbor credentials
+   export REPO=modelcar-deepseek-v4-flash-w4a8-mtp     # repository name from the Catalog reference
+   ```
 
-### Pushing to Harbor
+   `<tag>` in the commands below is the tag shown in the Catalog reference (for example `v0.1.0`); read it from there instead of typing a fixed value.
 
-The recommended target is Harbor. The example below uses an HTTP Harbor registry. If your Harbor registry uses HTTPS, omit `--plain-http` and change the API URLs from `http://` to `https://`.
+   Use `--dest-tls-verify=false` exactly when Harbor serves plain HTTP; drop it (and change the API URLs below to `https://`) when Harbor uses HTTPS.
 
-Run the commands on a node that has `ctr`, `curl`, and `jq` installed and can reach Harbor.
+3. The Harbor project `mlops` exists and is **public**. Model Catalog does not support configuring `imagePullSecret` when deploying model OCI images, so inference cluster nodes must be able to pull these images anonymously. Create the project once if it does not exist:
 
-First, set the environment variables:
+   ```bash
+   curl -s -u "$AUTH" -X POST "http://$REG/api/v2.0/projects" \
+     -H 'Content-Type: application/json' \
+     -d '{"project_name":"mlops","public":true}' \
+     -w '\nHTTP %{http_code}\n'
+   ```
+
+   Harbor returns a non-2xx status code if the project already exists; that is fine as long as the project is public.
+
+### Method 1: copy directly from Docker Hub
+
+Use this when the machine running the copy can reach both Docker Hub and Harbor. Images go straight from one registry to the other; nothing is stored locally.
 
 ```bash
-export REG=<harbor-address>:<port>                  # [!code callout]
-export REPO=mlops/modelcar-qwen3.5-0.8b       # [!code callout]
-export TAG=v0.1.0                             # [!code callout]
-export TAR=./Qwen3.5-0.8B.oci.tar             # [!code callout]
-export AUTH='user:password'                   # [!code callout]
+skopeo copy --all \
+  "docker://docker.io/alaudadockerhub/$REPO:<tag>" \
+  "docker://$REG/mlops/$REPO:<tag>" \
+  --dest-creds "$AUTH" --dest-tls-verify=false
 ```
 
-<Callouts>
+- `--all` copies every platform in the index. Without it, `skopeo` copies only the platform matching the machine it runs on, and fails when the index has no manifest for that platform.
+- Pulling from Docker Hub is anonymous. Add `--src-creds <user>:<password>` only if your network needs it.
+- Each ModelCar is large (hundreds of GiB for the largest ones); `skopeo` streams layers to the destination, so no full copy is kept on the local disk.
 
-1. Harbor registry endpoint, without the URL scheme.
-2. Target repository path in Harbor, in the form `<project>/<image-name>`. For example, `mlops/modelcar-qwen3.5-0.8b` uses the Harbor project `mlops` and repository `modelcar-qwen3.5-0.8b`.
-3. Image tag carried by the OCI archive. If you do not know it, extract it from the tarball with the command below.
-4. Path to the OCI archive tarball obtained in the previous step.
-5. Harbor credentials in the form `user:password`. **Contact your platform administrator if you do not have these.**
+The built-in Catalog models published on Docker Hub are:
 
-</Callouts>
+| Docker Hub repository | Catalog model name | Catalog entry |
+| --- | --- | --- |
+| `modelcar-deepseek-v4-flash-w4a8-mtp` | `DeepSeek-V4-Flash-W4A8-MTP` | `models/deepseek-ai/deepseek-v4-flash-w4a8-mtp.yaml` |
+| `modelcar-deepseek-v4-flash-w8a8-mtp` | `DeepSeek-V4-Flash-W8A8-MTP` | `models/deepseek-ai/deepseek-v4-flash-w8a8-mtp.yaml` |
+| `modelcar-gemma-4-31b-it` | `Gemma-4-31B-it` | `models/google/gemma-4-31b-it.yaml` |
+| `modelcar-gemma-4-31b-it-assistant` | `Gemma-4-31B-it-assistant` | `models/google/gemma-4-31b-it-assistant.yaml` |
+| `modelcar-gemma-4-31b-it-nvfp4` | `Gemma-4-31B-it-NVFP4` | `models/google/gemma-4-31b-it-nvfp4.yaml` |
+| `modelcar-glm-5.2-w4a8c8` | `GLM-5.2-W4A8C8` | `models/zai-org/glm-5.2.yaml` |
+| `modelcar-minimax-m2.5-w8a8-quarot` | `MiniMax-M2.5-W8A8-QuaRot` | `models/minimaxai/minimax-m2.5-w8a8-quarot.yaml` |
+| `modelcar-minimax-m3-w8a8` | `MiniMax-M3-W8A8` | `models/minimaxai/minimax-m3-w8a8.yaml` |
+| `modelcar-qwen3-6-27b-w8a8` | `Qwen3.6-27B-W8A8` | `models/qwen/qwen3.6-27b.yaml` |
+| `modelcar-qwen3.8-27b-dflash2` | `Qwen3.8-27B-DFlash2` | `models/qwen/qwen3.8-27b-dflash2.yaml` |
+| `modelcar-qwen3.8-27b-nvfp4` | `Qwen3.8-27B-NVFP4` | `models/qwen/qwen3.8-27b-nvfp4.yaml` |
 
-The tarball usually carries its own tag (e.g. `v0.1.0`) inside the OCI image layout. If needed, extract it from the tarball:
+The `alaudadockerhub` organization also publishes other ModelCar images that are not built-in Catalog entries, for example `modelcar-qwen3-32b`; copy them the same way.
+
+### Method 2: two steps, when the target cannot reach Docker Hub
+
+Use this for an offline or air-gapped environment. Copy the image to a local OCI layout directory first, move that directory to the target environment, then copy from it into Harbor.
+
+Step 1, on a machine with Docker Hub access:
 
 ```bash
-export TAG=$(tar -xOf "$TAR" index.json \
-  | jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"]')
-echo "$TAG"   # should print something like v0.1.0
+skopeo copy --all \
+  "docker://docker.io/alaudadockerhub/$REPO:<tag>" \
+  "oci:/data/modelcars/$REPO:<tag>"
 ```
 
-Check whether the image tag already exists in Harbor:
+- The directory `/data/modelcars/$REPO` is created by `skopeo` and holds an OCI Image Layout. Repeat the command with the same parent directory for other models.
+- The tag after the colon is the same `<tag>` the Catalog expects; it is what the destination copy exports.
+- If you would rather move a single file, use an OCI archive instead: `oci-archive:/data/modelcars/$REPO.tar:<tag>`. Both forms work with the next step.
+
+Step 2, on a machine that can reach Harbor (reference the same transport you wrote in step 1):
 
 ```bash
-URL="http://$REG/api/v2.0/projects/${REPO%%/*}/repositories/$(printf '%s' "${REPO#*/}" | sed 's|/|%2F|g')/artifacts/$TAG"
+skopeo copy --all \
+  "oci:/data/modelcars/$REPO:<tag>" \
+  "docker://$REG/mlops/$REPO:<tag>" \
+  --dest-creds "$AUTH" --dest-tls-verify=false
+```
+
+Transfer `/data/modelcars` (or the archives) with whatever medium the environment allows. The destination path is identical to Method 1, so the Catalog entries do not care which method was used.
+
+### Models that are not on Docker Hub
+
+Two built-in models are not published on Docker Hub yet: `qwen3.5-0.8b` and `qwen3.5-9b`. Obtain their OCI archive tarballs (`.tar`, OCI Image Layout with one multi-architecture image per file) from the Customer Portal Marketplace, or contact your Alauda support representative for the package matching your Alauda AI Platform version.
+
+Because `skopeo` reads OCI archives directly, these tarballs are pushed with the same `skopeo copy` flow as the images from Docker Hub; the source is the archive instead of a registry:
+
+```bash
+# 0.8B
+export TAR=./Qwen3.5-0.8B.oci.tar
+export REPO=modelcar-qwen3.5-0.8b
+skopeo copy --all \
+  "oci-archive:$TAR:<tag>" \
+  "docker://$REG/mlops/$REPO:<tag>" \
+  --dest-creds "$AUTH" --dest-tls-verify=false
+
+# 9B
+export TAR=./Qwen3.5-9B.oci.tar
+export REPO=modelcar-qwen3.5-9b
+skopeo copy --all \
+  "oci-archive:$TAR:<tag>" \
+  "docker://$REG/mlops/$REPO:<tag>" \
+  --dest-creds "$AUTH" --dest-tls-verify=false
+```
+
+Use the file names your package carries; the repository name (`modelcar-qwen3.5-0.8b`, `modelcar-qwen3.5-9b`) and the tag are what have to match the Catalog reference. If the archive carries a different tag than the Catalog shows, read it from the archive and align the Catalog entry or the archive tag accordingly:
+
+```bash
+tar -xOf "$TAR" index.json \
+  | jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"]'
+```
+
+### Verifying the import
+
+Confirm that Harbor now serves the multi-architecture image:
+
+```bash
+skopeo inspect --raw "docker://$REG/mlops/$REPO:<tag>" \
+  --creds "$AUTH" --tls-verify=false \
+  | jq -r '.manifests[] | "\(.platform.os)/\(.platform.architecture)"'
+# expect:
+# linux/amd64
+# linux/arm64
+```
+
+Or check the artifact through the Harbor API, which also reports the digest, size, and platforms:
+
+```bash
+URL="http://$REG/api/v2.0/projects/mlops/repositories/$REPO/artifacts/<tag>"
 
 HTTP=$(curl -s -u "$AUTH" -o /tmp/harbor-artifact.json -w '%{http_code}' "$URL")
 
@@ -627,84 +727,9 @@ echo "HTTP=$HTTP  URL=$URL"
   || jq -r '.errors[]?.message' /tmp/harbor-artifact.json
 ```
 
-If the Harbor project does not exist yet, create it before pushing:
-
-```bash
-PROJECT="${REPO%%/*}"
-
-curl -s -u "$AUTH" -X POST "http://$REG/api/v2.0/projects" \
-  -H 'Content-Type: application/json' \
-  -d "{\"project_name\":\"$PROJECT\",\"public\":true}" \
-  -w '\nHTTP %{http_code}\n'
-```
-
-If the project already exists, Harbor returns a non-2xx status code. After confirming the project exists, make sure it is configured as a public project, then continue with the import and push. Model Catalog does not support configuring `imagePullSecret` when deploying model OCI images, so inference cluster nodes must be able to pull these images anonymously.
-
-Then run the import and push procedure:
-
-```bash
-# 1. Import into the node's containerd content store.
-#    --base-name prepends $REG/$REPO to the tag carried inside the tarball,
-#    producing a fully-qualified reference $REG/$REPO:$TAG.
-ctr -n k8s.io images import \
-  --all-platforms \
-  --base-name "$REG/$REPO" \
-  "$TAR"
-
-# 2. Verify the import. You should see "$REG/$REPO:$TAG".
-ctr -n k8s.io images ls -q | grep "$REPO"
-
-# 3. Push to Harbor. Use --plain-http only for HTTP Harbor.
-ctr -n k8s.io images push \
-  --plain-http \
-  --user "$AUTH" \
-  "$REG/$REPO:$TAG"
-
-# 4. Clean up the local reference on the node. Blob data is reclaimed by
-#    containerd's garbage collector, leaving no persistent state on the node.
-ctr -n k8s.io images rm "$REG/$REPO:$TAG"
-```
-
-Repeat this procedure for each built-in model tarball, varying `$REPO`, `$TAG`, and `$TAR` per model.
-
-:::info
-`--all-platforms` is critical at the **import** step: omitting it imports only the node's host architecture, and the subsequent push will silently miss the other platform's blobs. The flag is not needed on `push` — pushing the multi-arch index automatically pushes all platforms it references.
-:::
-
-### Verifying the Harbor import
-
-Confirm that Harbor now serves the image:
-
-```bash
-URL="http://$REG/api/v2.0/projects/${REPO%%/*}/repositories/$(printf '%s' "${REPO#*/}" | sed 's|/|%2F|g')/artifacts/$TAG"
-
-HTTP=$(curl -s -u "$AUTH" -o /tmp/harbor-artifact.json -w '%{http_code}' "$URL")
-
-echo "HTTP=$HTTP  URL=$URL"
-
-[ "$HTTP" = 200 ] && jq '{digest, size, push_time, arch: .extra_attrs.architecture, tags: [.tags[].name], platforms: [.references[]?.platform]}' /tmp/harbor-artifact.json \
-  || jq -r '.errors[]?.message' /tmp/harbor-artifact.json
-```
-
-`HTTP=200` means the image was successfully imported into Harbor. Expected output includes the digest, size, push time, tag, and platform information:
-
-```json
-{
-  "digest": "sha256:...",
-  "size": 123456789,
-  "push_time": "2026-05-06T00:00:00.000Z",
-  "arch": "amd64",
-  "tags": ["v0.1.0"],
-  "platforms": [
-    {"architecture": "amd64", "os": "linux"},
-    {"architecture": "arm64", "os": "linux"}
-  ]
-}
-```
+Both platforms must be listed. If only the machine's own architecture is present, the `--all` flag was missing in the copy step; repeat the copy after deleting the incomplete artifact in Harbor.
 
 </Steps>
-
-Now, the core capabilities of Alauda AI Platform have been successfully deployed. If you want to quickly experience the product, please refer to the [Quick Start](../overview/quick_start.mdx).
 
 ## FAQ
 
