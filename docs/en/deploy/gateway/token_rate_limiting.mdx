@@ -236,7 +236,7 @@ spec:
     spec:
       containers:
         - name: ratelimit
-          image: <ratelimit-image-from-the-bundle>
+          image: <envoyproxy-ratelimit-image-from-the-bundle>
           command: ["/bin/ratelimit"]
           ports:
             - name: grpc

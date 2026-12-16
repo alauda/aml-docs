@@ -10,7 +10,7 @@ For the product overview, see [Model as a Service (MaaS)](intro.mdx). For the de
 
 ## Make a platform inference service available to MaaS
 
-In Alauda AI Platform 2.9, an inference service is an upstream candidate; it is not itself a published MaaS model. `InferenceService` and `LLMInferenceService` are supported.
+In Alauda AI Platform, an inference service is an upstream candidate; it is not itself a published MaaS model. `InferenceService` and `LLMInferenceService` are supported.
 
 1. Open the project or namespace that contains the inference service.
 2. Open the service management page.
@@ -22,7 +22,7 @@ This action does not create or delete a `MaaSModelRef`. Published models, their 
 
 ## Import an external model service
 
-Use an external model service when the model is hosted outside the platform or is not represented by an `InferenceService` or `LLMInferenceService`. The 2.9 console imports OpenAI-compatible endpoints with an optional Bearer API key; this is not a native Azure, Bedrock, or GCP credential configuration workflow.
+Use an external model service when the model is hosted outside the platform or is not represented by an `InferenceService` or `LLMInferenceService`. The console imports OpenAI-compatible endpoints with an optional Bearer API key; this is not a native Azure, Bedrock, or GCP credential configuration workflow.
 
 1. In the **Administrator** view, open **MaaS** → **Models**.
 2. On the **Model Services** tab, click **Import External Model Service**.

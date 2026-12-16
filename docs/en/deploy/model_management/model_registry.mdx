@@ -12,8 +12,8 @@ Alauda AI Platform ships this component as **Alauda AI Platform Model Registry**
 
 Starting with Alauda AI Platform 2.10, a Model Registry instance keeps its metadata in an external CloudNativePG `Cluster` instead of a PostgreSQL instance running inside the workload pod. As a result:
 
-- The target cluster must already have the `cloudnative-pg` operator installed; Alauda AI Platform does not install it. The 2.10 baseline binds `cloudnative-pg` v1.30.1-acp.2.
-- If CloudNativePG is missing, the database `Cluster` never becomes ready and the whole Model Registry is unavailable. Check with `kubectl get cluster -A` before creating an instance.
+- `cloudnative-pg` v1.30.1-acp.2 is installed and managed by the platform's `cnpg` component for the 2.10 baseline. Upload the shared CloudNativePG operator package with Alauda AI Platform and keep `cnpg` at `SharedManaged`.
+- If the `cnpg` package is missing or the component is set to `Unmanaged`, the database `Cluster` never becomes ready and the whole Model Registry is unavailable. After the `AmlCluster` is reconciled, check with `kubectl get pods -n cnpg-system` and `kubectl get clusters.postgresql.cnpg.io -A`.
 - The database image, storage size, and storage class are properties of the `Cluster`, so CloudNativePG decides them rather than values carried inside the Model Registry chart. Values aimed at the old built-in database, such as a PostgreSQL image or a named PVC, are no longer honoured.
 - Storage, backup, and failover follow CloudNativePG semantics: a backup schedule configured on the `Cluster` protects the registry metadata, and a failover is a database failover rather than a pod restart.
 
@@ -27,7 +27,7 @@ Installing Alauda AI Platform installs the Model Registry operator and creates t
 2. Select **Create Model Registry**, and enter a name, an optional display name, a storage class, an access mode, and the metadata storage size.
 3. Select **Create**. The list shows the registry as deploying until its database and server are ready.
 
-The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](../../deploy/model_management/model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
+The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](../deploy/model_management/model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
 
 ## Access the Model Registry
 
@@ -60,7 +60,7 @@ You can register models directly from your Jupyter Notebook using the `model-reg
 
 **Prerequisites**:
 - Install the client: `python -m pip install model-registry=="0.3.5" kserve=="0.13"`
-- Ensure you have access to the Model Registry service. If running inside a Kubeflow Notebook, you can use the internal service DNS (e.g. `http://model-registry-service.<namespace>.svc:8080`).
+- Ensure you have access to the Model Registry service. If running inside a Kubeflow Notebook, use the registry's service DNS: `http://<registry-name>-service.<namespace>.svc:8080`.
 
 **Sample Code**:
 
@@ -71,9 +71,10 @@ from model_registry import ModelRegistry
 
 # 1. Connect to the Model Registry
 # Replace with your actual Model Registry service host/port
-# Inside cluster, typically: "http://model-registry-service.<namespace>.svc.cluster.local:8080"
+# Inside the cluster, use the service created for the registry:
+# "http://<registry-name>-service.<namespace>.svc.cluster.local:8080"
 registry = ModelRegistry(
-    server_address="http://model-registry-service.kubeflow.svc.cluster.local",
+    server_address="http://<registry-name>-service.<namespace>.svc.cluster.local",
     port=8080,
     author="your name",
     is_secure=False

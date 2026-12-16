@@ -45,12 +45,12 @@ Allocation usage is measured from the usage warehouse when the request is author
 
 ### Rejection reasons
 
-| State                        | `error.code`         | Meaning                                                                                                                                           |
-| ---------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscription_not_yet_valid` | `permission_error`   | `validFrom` has not arrived.                                                                                                                      |
-| `subscription_expired`       | `permission_error`   | `validUntil` has passed.                                                                                                                          |
-| `insufficient_quota`         | `insufficient_quota` | The member's share or the subscription pool is exhausted.                                                                                         |
-| `subscription_deleted`       | `permission_error`   | The subscription is being deleted; its rate limits and guardrails are retained until the gateway cache expires, but no new permission is granted. |
+| State          | `error.code`                 | Meaning                                                                                                                                           |
+| -------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NotYetValid`  | `subscription_not_yet_valid` | `validFrom` has not arrived.                                                                                                                      |
+| `Expired`      | `subscription_expired`       | `validUntil` has passed.                                                                                                                          |
+| `Exhausted`    | `insufficient_quota`         | The member's share or the subscription pool is exhausted.                                                                                         |
+| `Deleted`      | `subscription_deleted`       | The subscription is being deleted; its rate limits and guardrails are retained until the gateway cache expires, but no new permission is granted. |
 
 All four are returned as HTTP `403`, because the gateway has a single denial status code; the `error.code` distinguishes them. When usage cannot be measured at all, the request gets what `spec.values.maas.api.allocation.failureMode` says: `Deny` (default) rejects it, `Allow` lets it through. See [Platform Configuration](../../administer/platform_settings.mdx).
 
@@ -61,14 +61,15 @@ All four are returned as HTTP `403`, because the gateway has a single denial sta
 ```yaml
 spec:
   modelRefs:
-    - model: gpt-4o
+    - name: gpt-4o
+      namespace: <maas-namespace>
       tokenRateLimits:
         - limit: 1000000
-          window: 1h
+          window: hour
           per: User # or Key
       requestRateLimits:
         - limit: 60
-          window: 1m
+          window: minute
           per: User
 ```
 
@@ -83,7 +84,12 @@ spec:
 ```yaml
 spec:
   modelRefs:
-    - model: gpt-4o
+    - name: gpt-4o
+      namespace: <maas-namespace>
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1h
+          per: User
       concurrencyLimit:
         limit: 20
         per: User

@@ -26,7 +26,7 @@ Download the package version that matches the Alauda AI Platform release and the
 
 ## Prerequisites
 
-The dependent components listed below are delivered as packages. You do not need to install them on the target cluster separately — upload their packages to the platform repository before installing Alauda AI Platform, and the `AmlCluster` installs and manages the components after Alauda AI Platform is installed.
+The dependent components listed below are delivered as packages. You do not need to install them on the target cluster separately — upload their packages to the platform repository before installing Alauda AI Platform, and the `AmlCluster` installs and manages the components in dependency order.
 
 The following components are required by default:
 
@@ -37,15 +37,16 @@ The following components are required by default:
 - **Alauda AI Platform Inference Management**
 - **Alauda Build of LeaderWorkerSet**
 
-In addition, install the **CloudNativePG** operator (`cloudnative-pg`, v1.30.1-acp.2 for this release) **before** installing Alauda AI Platform. Alauda AI Platform does not install it:
+**CloudNativePG** (`cloudnative-pg`, v1.30.1-acp.2 for the 2.10 baseline) is a platform-managed prerequisite. Upload its shared operator package together with the Alauda AI Platform package; set the `cnpg` component to `SharedManaged` (the default), and the `AmlCluster` installs it before the components that create CloudNativePG `Cluster` resources:
 
 - **Model Catalog** keeps its data in a CloudNativePG `Cluster`.
 - **Alauda AI Platform Model Registry** keeps its metadata in a CloudNativePG `Cluster`, starting with this release.
 
-Without CloudNativePG those two components do not become ready, and the console shows Model Catalog and Model Registry as unavailable. Verify it is present before you upload packages:
+Do not install a second CloudNativePG operator manually. If the `cnpg` package is missing or the component is set to `Unmanaged`, those two components do not become ready and the console shows Model Catalog and Model Registry as unavailable. Verify the shared operator after the `AmlCluster` is reconciled:
 
 ```bash
-kubectl get cluster -A
+kubectl get pods -n cnpg-system
+kubectl get clusters.postgresql.cnpg.io -A
 ```
 
 On **ACP 4.0.x and 4.1.x**, also install the **Envoy Gateway** operator (v1.5.9 or later) and its console plugin first: those ACP versions do not include it, and the Alauda AI Platform Gateway (`envoyAIGateway`) is built as an extension of Envoy Gateway. ACP 4.2 and later ship it. See [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md).
@@ -121,7 +122,7 @@ In **Administrator** view:
 
 ### Component management states \{#component-management-states}
 
-Alauda AI Platform 2.9 automatically installs and manages the components selected by the `AmlCluster` configuration. The following values show the default component settings. Merge the entries you need into the existing `default` `AmlCluster`; do not create a second instance.
+Alauda AI Platform automatically installs and manages the components selected by the `AmlCluster` configuration. The following values show the default component settings. Merge the entries you need into the existing `default` `AmlCluster`; do not create a second instance.
 
 ```yaml
 spec:
@@ -551,7 +552,7 @@ with the target language code and providing the translated
 - **Source of PVC**: Choose whether to reuse an existing PVC or create a new one. Use `CreateNew` to let the installation create the PVC.
 - **StorageClass Name**: StorageClass used when creating a new PVC.
 
-Saving the configuration installs the Alauda AI Platform Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
+Saving the configuration installs the Alauda AI Platform Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
 
 ### Verification
 
@@ -592,12 +593,13 @@ Copy the images with `skopeo`. `--all` copies the whole multi-architecture index
 2. Set the variables used by every command below:
 
    ```bash
-   export REG=<harbor-address>:<port>                  # the registry endpoint Model Catalog points at
-   export AUTH='user:password'                         # Harbor credentials
-   export REPO=modelcar-deepseek-v4-flash-w4a8-mtp     # repository name from the Catalog reference
+   export REG='<harbor-address>:<port>'                    # the registry endpoint Model Catalog points at
+   export AUTH='user:password'                             # Harbor credentials
+   export REPO=modelcar-deepseek-v4-flash-w4a8-mtp         # repository name from the Catalog reference
+   export IMAGE_TAG='<tag-from-the-model-catalog>'         # tag from the same Catalog reference
    ```
 
-   `<tag>` in the commands below is the tag shown in the Catalog reference (for example `v0.1.0`); read it from there instead of typing a fixed value.
+   Do not hard-code a release tag: use the tag shown in the Model Catalog artifact address.
 
    Use `--dest-tls-verify=false` exactly when Harbor serves plain HTTP; drop it (and change the API URLs below to `https://`) when Harbor uses HTTPS.
 
@@ -618,8 +620,8 @@ Use this when the machine running the copy can reach both Docker Hub and Harbor.
 
 ```bash
 skopeo copy --all \
-  "docker://docker.io/alaudadockerhub/$REPO:<tag>" \
-  "docker://$REG/mlops/$REPO:<tag>" \
+  "docker://docker.io/alaudadockerhub/$REPO:$IMAGE_TAG" \
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
   --dest-creds "$AUTH" --dest-tls-verify=false
 ```
 
@@ -653,20 +655,20 @@ Step 1, on a machine with Docker Hub access:
 
 ```bash
 skopeo copy --all \
-  "docker://docker.io/alaudadockerhub/$REPO:<tag>" \
-  "oci:/data/modelcars/$REPO:<tag>"
+  "docker://docker.io/alaudadockerhub/$REPO:$IMAGE_TAG" \
+  "oci:/data/modelcars/$REPO:$IMAGE_TAG"
 ```
 
 - The directory `/data/modelcars/$REPO` is created by `skopeo` and holds an OCI Image Layout. Repeat the command with the same parent directory for other models.
-- The tag after the colon is the same `<tag>` the Catalog expects; it is what the destination copy exports.
-- If you would rather move a single file, use an OCI archive instead: `oci-archive:/data/modelcars/$REPO.tar:<tag>`. Both forms work with the next step.
+- `IMAGE_TAG` must be the same tag the Catalog expects; it is what the destination copy exports.
+- If you would rather move a single file, use an OCI archive instead: `oci-archive:/data/modelcars/$REPO.tar:$IMAGE_TAG`. Both forms work with the next step.
 
 Step 2, on a machine that can reach Harbor (reference the same transport you wrote in step 1):
 
 ```bash
 skopeo copy --all \
-  "oci:/data/modelcars/$REPO:<tag>" \
-  "docker://$REG/mlops/$REPO:<tag>" \
+  "oci:/data/modelcars/$REPO:$IMAGE_TAG" \
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
   --dest-creds "$AUTH" --dest-tls-verify=false
 ```
 
@@ -682,33 +684,37 @@ Because `skopeo` reads OCI archives directly, these tarballs are pushed with the
 # 0.8B
 export TAR=./Qwen3.5-0.8B.oci.tar
 export REPO=modelcar-qwen3.5-0.8b
+export SOURCE_TAG=<tag-inside-the-archive>
 skopeo copy --all \
-  "oci-archive:$TAR:<tag>" \
-  "docker://$REG/mlops/$REPO:<tag>" \
+  "oci-archive:$TAR:$SOURCE_TAG" \
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
   --dest-creds "$AUTH" --dest-tls-verify=false
 
 # 9B
 export TAR=./Qwen3.5-9B.oci.tar
 export REPO=modelcar-qwen3.5-9b
+export SOURCE_TAG=<tag-inside-the-archive>
 skopeo copy --all \
-  "oci-archive:$TAR:<tag>" \
-  "docker://$REG/mlops/$REPO:<tag>" \
+  "oci-archive:$TAR:$SOURCE_TAG" \
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
   --dest-creds "$AUTH" --dest-tls-verify=false
 ```
 
-Use the file names your package carries; the repository name (`modelcar-qwen3.5-0.8b`, `modelcar-qwen3.5-9b`) and the tag are what have to match the Catalog reference. If the archive carries a different tag than the Catalog shows, read it from the archive and align the Catalog entry or the archive tag accordingly:
+Use the file names your package carries. `SOURCE_TAG` is the tag stored in the archive; `IMAGE_TAG` is the tag shown in the Catalog reference. They are normally the same, but `skopeo` can copy from one to the other. Read `SOURCE_TAG` from the archive when needed:
 
 ```bash
-tar -xOf "$TAR" index.json \
-  | jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"]'
+export SOURCE_TAG=$(tar -xOf "$TAR" index.json \
+  | jq -r '.manifests[0].annotations["org.opencontainers.image.ref.name"]')
 ```
+
+The destination repository names (`modelcar-qwen3.5-0.8b`, `modelcar-qwen3.5-9b`) and `IMAGE_TAG` must match the Catalog reference.
 
 ### Verifying the import
 
 Confirm that Harbor now serves the multi-architecture image:
 
 ```bash
-skopeo inspect --raw "docker://$REG/mlops/$REPO:<tag>" \
+skopeo inspect --raw "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
   --creds "$AUTH" --tls-verify=false \
   | jq -r '.manifests[] | "\(.platform.os)/\(.platform.architecture)"'
 # expect:
@@ -719,7 +725,7 @@ skopeo inspect --raw "docker://$REG/mlops/$REPO:<tag>" \
 Or check the artifact through the Harbor API, which also reports the digest, size, and platforms:
 
 ```bash
-URL="http://$REG/api/v2.0/projects/mlops/repositories/$REPO/artifacts/<tag>"
+URL="http://$REG/api/v2.0/projects/mlops/repositories/$REPO/artifacts/$IMAGE_TAG"
 
 HTTP=$(curl -s -u "$AUTH" -o /tmp/harbor-artifact.json -w '%{http_code}' "$URL")
 

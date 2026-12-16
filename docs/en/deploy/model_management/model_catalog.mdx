@@ -24,7 +24,7 @@ Nothing needs to be configured for this: it follows the catalog image named in t
 
 ## Database settings
 
-The catalog database runs as a CloudNativePG `Cluster`, so its storage, backup, and failover come from CloudNativePG rather than from a plain Deployment. That also means **the target cluster must already have the `cloudnative-pg` operator**: the platform does not install it. The 2.10 baseline binds `cloudnative-pg` v1.30.1-acp.2.
+The catalog database runs as a CloudNativePG `Cluster`, so its storage, backup, and failover come from CloudNativePG rather than from a plain Deployment. The platform installs and manages the CloudNativePG operator through the `cnpg` component; keep it at `SharedManaged`. The 2.10 baseline uses the shared CloudNativePG operator package. If the `cnpg` package is missing or set to `Unmanaged`, the catalog database cannot become ready.
 
 These settings map to `spec.components.registryCatalog.values.postgres`:
 

@@ -36,7 +36,7 @@ Quotas are enforced per user, not per API key. Multiple API keys belonging to th
 
 | Concept | Purpose |
 | --- | --- |
-| **Published model** | The client-facing model exposed by MaaS and referenced by subscriptions. In 2.9, one published model can have multiple upstreams. |
+| **Published model** | The client-facing model exposed by MaaS and referenced by subscriptions. One published model can have multiple upstreams. |
 | **Client model name** | The stable name sent in the request `model` field. It is used for subscriptions, authorization, quotas, and usage reporting. |
 | **Upstream** | An `InferenceService`, `LLMInferenceService`, or external `AIServiceBackend` that serves the published model. |
 | **Provider model name** | The model name sent to a particular upstream. It can differ from the client model name for external providers. |
@@ -45,7 +45,7 @@ Quotas are enforced per user, not per API key. Multiple API keys belonging to th
 | **Usage** | Token and request consumption shown to administrators and to developers for their own API keys. |
 | **Guardrails** | Optional content checks that can be attached to models in a subscription. |
 
-## MaaS model publishing in 2.9
+## MaaS model publishing
 
 A published model is represented by a `MaaSModelRef` using the `maas.alauda.io/v1alpha2` API. The example below separates the client-facing model from its upstreams. Replace the resource references with existing, compatible services before applying it. The self-hosted service must be marked as available for MaaS, and the external service must already be imported into `aml-maas`.
 
