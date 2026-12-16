@@ -1,0 +1,65 @@
+---
+weight: 70
+i18n:
+  title:
+    en: Model Catalog
+    zh: 模型目录
+---
+
+# Model Catalog
+
+Model Catalog lists the models a platform can deploy without preparing them by hand. A catalog entry records the model artifact as an OCI image, so publishing an inference service from the catalog only needs a runtime and resources.
+
+This page covers the parts of Model Catalog that an administrator or a user notices in day-to-day use. To import the platform's built-in model images, see [Importing built-in model images for catalog](../../installation/ai-cluster.mdx).
+
+## Catalog data updates itself
+
+The catalog data ships as an OCI image. The platform resolves the image's tag to a digest and pins that digest, then checks the tag again every 5 minutes. When the digest changes, the pinned value is updated and the new catalog data rolls out.
+
+- Because the catalog is pinned by digest, a rebuilt tag that happens to carry the same version notifies the platform and produces a new rollout.
+- Because the pin is re-checked on a timer, an environment with no access to the registry keeps serving the catalog it already has; a failed check is retried on the next interval and does not clear the catalog.
+- The pinned digest is recorded on the `ModelCatalog` resource as the `aml.cpaas.io/catalog-data-digest` annotation.
+
+Nothing needs to be configured for this: it follows the catalog image named in the installation values. If you run a private mirror, point the catalog image at it and the same pin-and-poll behaviour follows the mirrored tag.
+
+## Database settings
+
+The catalog database runs as a CloudNativePG `Cluster`, so its storage, backup, and failover come from CloudNativePG rather than from a plain Deployment. That also means **the target cluster must already have the `cloudnative-pg` operator**: the platform does not install it. The 2.10 baseline binds `cloudnative-pg` v1.30.1-acp.2.
+
+These settings map to `spec.components.registryCatalog.values.postgres`:
+
+| Field                  | CR path                         | Default                        | Notes                                                                                                                                                                                         |
+| ---------------------- | ------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image repository / tag | `image.repository`, `image.tag` | CloudNativePG operator's image | Leave empty to use the image configured on the CloudNativePG operator.                                                                                                                        |
+| SSL mode               | `sslMode`                       | `require`                      | `require` encrypts without verifying the CloudNativePG certificate authority, which is enough inside the cluster. `verify-full` also verifies the CA and needs it mounted in the catalog pod. |
+| Volume size            | `persistence.size`              | `1Gi`                          | Growing the value resizes the volume in place; shrinking is not supported.                                                                                                                    |
+| StorageClass           | `persistence.storageClassName`  | cluster default                | **Immutable after the `Cluster` is created.** Choose it before the first install; changing it later requires recreating the database.                                                         |
+
+```yaml
+kind: AmlCluster
+spec:
+  components:
+    registryCatalog:
+      values:
+        postgres:
+          sslMode: require
+          persistence:
+            size: 10Gi
+            storageClassName: cpaas-cephfs-rbd
+```
+
+A value that still carries `persistence.existingClaim` from an earlier version is ignored: the database is no longer mounted from a PVC of your choosing.
+
+## Artifacts that no longer exist
+
+The catalog records where each model artifact lives. When the recorded artifact is not in the registry any more, the console marks the model as **Artifact missing** and explains the problem when you try to publish from it:
+
+- Publishing prompts for confirmation before it continues, and the pod will fail with an image pull error if the artifact really is gone.
+- An artifact appears missing when it was never pushed, when it was garbage-collected, or when the registry the catalog was told about is not the registry the nodes pull from. Check the registry address in the installation values before assuming the model was deleted.
+- The marker reflects the registry lookup at publish time. It is not a continuous scan, so a model that was available earlier can still turn out to be missing later.
+
+## Related
+
+- [Model storage](model_storage.mdx) — how model artifacts are stored and mounted.
+- [Model repository](model_repository.mdx) — Git-based model repositories, used when you want to manage models in version control instead of the catalog.
+- [Inference Service Template Management](../inference_service/inference_service.mdx) — publishing from a catalog model with a template.

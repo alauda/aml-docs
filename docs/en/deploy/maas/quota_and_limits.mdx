@@ -1,0 +1,130 @@
+---
+weight: 44
+i18n:
+  title:
+    en: Quotas and Rate Limits
+    zh: 额度与限流
+---
+
+# MaaS Quotas and Rate Limits
+
+MaaS limits model access on four independent axes. A request is served only when every axis allows it; each axis has its own rejection signal so a caller can tell them apart.
+
+| Axis               | Field                                                 | Unit                        | Scope                         |
+| ------------------ | ----------------------------------------------------- | --------------------------- | ----------------------------- |
+| Allocation (quota) | `MaaSSubscription.spec.allocation`                    | tokens or platform currency | one subscription, one period  |
+| Token rate limit   | `MaaSSubscription.spec.modelRefs[].tokenRateLimits`   | tokens per window           | subscription × model × caller |
+| Request rate limit | `MaaSSubscription.spec.modelRefs[].requestRateLimits` | requests per window (RPM)   | subscription × model × caller |
+| Concurrency limit  | `MaaSSubscription.spec.modelRefs[].concurrencyLimit`  | requests in flight          | subscription × model × caller |
+
+A separate limit protects the upstream: `MaaSModelRef.spec.upstreamProtection.maxConcurrentRequestsPerReplica` caps how many requests one model may have in flight against a single upstream replica. It is independent of any caller limit, and it is described under [Protect an upstream](#protect-an-upstream).
+
+## Allocation: a budget over a period
+
+An allocation is a total budget that lasts from a start time to an end time, in tokens or in money. It is not a rate limit: rate limits bound how fast a caller may spend, an allocation bounds how much is spent in total, and both apply at once.
+
+```yaml
+spec:
+  allocation:
+    mode: Shared # or PerMember
+    unit: Tokens # or Amount (platform currency)
+    total: '100000000'
+    perMemberLimit: '5000000' # Shared only, must not exceed total
+    validFrom: '2026-10-01T08:00:00+08:00'
+    validUntil: '2026-12-31T00:00:00+08:00' # optional
+    reset: BillingPeriod # or None (default)
+```
+
+- **`mode: PerMember`** gives each subscriber a full `total` of their own. **`mode: Shared`** gives the whole subscription one `total`; `perMemberLimit` additionally caps one member's share, and either one being exhausted rejects the request.
+- **`unit: Tokens`** counts every token of every request, priced or not. **`unit: Amount`** counts the money the usage report computes, so it can only be used with models that have a price in effect; a member cannot call a model that has an unpriced upstream for this subscription.
+- **`validFrom`** must be a whole hour in UTC. Before it, requests are rejected. **`validUntil`** is optional; from that time on, requests are rejected. To extend an allocation, move `validUntil` only; the same total keeps being consumed. To start a fresh period, move `validFrom` and set a new `total`; the previous period's usage stays in the report.
+- **`reset: BillingPeriod`** recomputes the budget at the start of every calendar month in the platform billing time zone, capped by `validUntil`. **`reset: None`** gives one budget for the entire validity period.
+- **Caveat on rate limits and large totals.** One gateway rate-limit window cannot express more than 4,294,967,295 units. A `tokenRateLimits` entry above that is applied as 4,294,967,295 and flagged on the subscription with `RateLimitsInRange=False`; use an allocation for anything larger.
+
+Allocation usage is measured from the usage warehouse when the request is authorized, so what a caller has consumed is exactly what the report shows. Verdicts are cached per subscription and member for `controller.auth.allocationCacheTTL` seconds (default 10), which is also how long a caller can overspend past an exhausted allocation.
+
+### Rejection reasons
+
+| State                        | `error.code`         | Meaning                                                                                                                                           |
+| ---------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscription_not_yet_valid` | `permission_error`   | `validFrom` has not arrived.                                                                                                                      |
+| `subscription_expired`       | `permission_error`   | `validUntil` has passed.                                                                                                                          |
+| `insufficient_quota`         | `insufficient_quota` | The member's share or the subscription pool is exhausted.                                                                                         |
+| `subscription_deleted`       | `permission_error`   | The subscription is being deleted; its rate limits and guardrails are retained until the gateway cache expires, but no new permission is granted. |
+
+All four are returned as HTTP `403`, because the gateway has a single denial status code; the `error.code` distinguishes them. When usage cannot be measured at all, the request gets what `spec.values.maas.api.allocation.failureMode` says: `Deny` (default) rejects it, `Allow` lets it through. See [Platform Configuration](../../administer/platform_settings.mdx).
+
+`status.allocation` on the subscription reports the period `phase` (`Pending`, `Active`, `Expired`) and, for money-based allocations, an `unpriced` list naming the models a member cannot call and the backends that need a price.
+
+## Token and request rate limits
+
+```yaml
+spec:
+  modelRefs:
+    - model: gpt-4o
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1h
+          per: User # or Key
+      requestRateLimits:
+        - limit: 60
+          window: 1m
+          per: User
+```
+
+- All entries on a model apply at once, so an hourly and a daily token limit both hold.
+- `per: User` (default) counts all of one person's API keys together; `per: Key` counts each API key separately. ServiceAccount and platform-login-token callers have one identity, so both values behave the same for them.
+- A request counts once against the request limit no matter how many upstreams it tries. A stream that was cut off still counts as one request, which is what compensates for it being charged no tokens.
+- Exceeding a token or request limit returns `429` with an empty body.
+- `RateLimitsAccepted=False` on the subscription means the gateway rejected the generated policy; `RateLimitsInRange=False` means a limit exceeded what one window can express. Check `status.conditions` when a limit appears not to work.
+
+## Concurrency limits
+
+```yaml
+spec:
+  modelRefs:
+    - model: gpt-4o
+      concurrencyLimit:
+        limit: 20
+        per: User
+```
+
+This caps how many requests one caller may have in flight at the same time, across the whole gateway rather than per replica. A request occupies one slot from arrival until the response body finishes; retries inside that request do not take more slots.
+
+Exceeding the concurrency limit returns `429` with an error body, so callers can tell it apart from a spent quota:
+
+```json
+{
+  "error": {
+    "message": "Too many requests in flight: ...",
+    "type": "requests",
+    "code": "concurrency_limit_exceeded"
+  }
+}
+```
+
+There is no `retry-after` header, because the gateway does not know when the in-flight requests finish. Waiting for one to complete is enough; retrying immediately is not.
+
+Check `ConcurrencyLimitsReady` on the `Tenant` to confirm the limiter is running. `False` with reason `NoRedis` means the gateway's rate-limit service has no Redis, and concurrency limits do not take effect.
+
+## Protect an upstream \{#protect-an-upstream\}
+
+```yaml
+kind: MaaSModelRef
+spec:
+  upstreamProtection:
+    maxConcurrentRequestsPerReplica: 8
+```
+
+This is the number of requests the model may have in flight against one upstream replica. It protects the backend from a burst that arrives through many callers, each of which is still inside its own concurrency limit. Tune it with the replica count of the serving deployment, not with the number of users.
+
+## Rate-limit backend failures
+
+Token limits, request limits, and concurrency limits all depend on Redis. How the gateway behaves while the backend gives no answer is configured in **Platform Configuration** > **MaaS > Gateway Rate Limiting**:
+
+| Setting      | Default        | Effect                                                                         |
+| ------------ | -------------- | ------------------------------------------------------------------------------ |
+| Failure Mode | `Allow`        | `Allow` serves the request without token limits, `Deny` refuses it with `500`. |
+| Timeout      | Envoy's `20ms` | How long to wait before applying the failure mode.                             |
+
+Concurrency limits fail open: when the limiter cannot answer, requests are served.

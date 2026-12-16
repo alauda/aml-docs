@@ -8,14 +8,48 @@ weight: 40
 
 Alauda AI Platform 2.10.0 is a Fast release. These notes summarize the major platform, model-serving, training, and MLOps changes introduced since Alauda AI Platform 2.9.
 
+### **Release Type and Support Period**
+
+Alauda AI Platform 2.10.0 is a **Fast release**, which is a feature preview release rather than a long-term maintained release:
+
+- Alauda AI Platform ships a minor release roughly once per month.
+- A Fast release is maintained until the next release ships. For 2.10.0 the next release is planned as **v2.11.0**, so the expected support period is about one to two months. Once v2.11.0 is published, 2.10.0 reaches end of support.
+- The version numbering, package naming, deployment requirements, functional scope, compatibility scope, and security requirements of the release are unchanged. What a Fast release removes is the upgrade-testing commitment described in the next section.
+
 ### **Upgrade Support**
 
-To be documented.
+:::warning
+**Alauda AI Platform 2.10.0 Fast does not support upgrades from any previous release, including 2.9.** Deploy 2.10.0 as a new installation; do not apply upgrade or migration procedures from earlier releases to an existing environment.
+:::
+
+- Upgrading to 2.10.0 is not supported, not tested, and not covered by a documented migration procedure. There is no upgrade matrix entry for this release.
+- If you run an earlier release and need the capabilities delivered in 2.10.0, plan a new installation of 2.10.0. Moving workloads and data to that new installation is your own out-of-band exercise; this release provides neither tooling nor a supported procedure for it.
+- For a new deployment, follow [Install Alauda AI Platform](../installation/ai-cluster.mdx) and check the [supported configurations](../plan/supported_configurations.md).
+
+For the general upgrade policy, see [Upgrade Support](../upgrade/upgrade-from-previous-version.mdx).
 
 ### **Changes from Alauda AI Platform 2.9**
 
 - **Agent-related components moved to Alauda Agent Platform:** Dify, Alauda Build of MCP Lifecycle Operator, Kagenti, and Alauda Build of Llama Stack are removed from Alauda AI Platform starting from this release; they are no longer installed or managed by `AmlCluster`, and their deployment and usage guides have been removed from the Alauda AI Platform documentation. Agent-related capabilities have moved to the separate Alauda Agent Platform product.
+- **MaaS now bills usage, not just counts tokens:** prices are per upstream and can be overridden per subscription, and the usage report shows an amount next to the token columns. See [MaaS pricing and billing](../deploy/maas/pricing_and_billing.mdx).
+- **MaaS enforces budgets, request rates, and concurrency:** a subscription can carry a budget for a period, per-model RPM limits, and a cap on requests in flight. See [MaaS quotas and rate limits](../deploy/maas/quota_and_limits.mdx).
+- **Upstreams are taken out of rotation when they fail:** a published model with two or more upstreams ejects a failing one and puts it back after recovery, and the console shows each upstream's health.
+- **Guardrails ship with built-in rule packs:** offline content, bias, prompt-injection, and data loss prevention checks work without a guardrail model. They are templates you add to a tenant, and a new installation starts with no guardrail configuration attached.
+- **Platform login tokens can call models:** a caller can use the platform login token instead of a MaaS API key, with the subscription named in a header or defaulted by label.
+- **Platform settings are edited in a form:** MaaS gateway, rate limiting, and pricing settings no longer require editing YAML. See [Platform Configuration](../administer/platform_settings.mdx).
+- **Model Registry uses an external CloudNativePG `Cluster`** for its metadata database and is now displayed as **Alauda AI Platform Model Registry**. The `cloudnative-pg` operator must be installed on the target cluster before installing Alauda AI Platform.
+- **Serving runtimes can be hidden** from the runtime selector without disabling them.
 
 ### **Known Issues**
 
-To be documented.
+The following defects are known in Alauda AI Platform 2.10.0. They are scheduled to be fixed in v2.11.0 together with the next release of the affected component.
+
+| Issue | Component | Impact | Workaround |
+| --- | --- | --- | --- |
+| [ECO-2154](https://jira.alauda.cn/browse/ECO-2154) | KServe | Cross-node data parallel (DP) inference of an `LLMInferenceService` fails; the member container reports `RunContainerError`. Single-node inference is not affected. | Do not deploy cross-node DP inference; use single-node inference. |
+| [ECO-2153](https://jira.alauda.cn/browse/ECO-2153) | KServe | Cross-node pipeline parallel (PP) inference of an `LLMInferenceService` fails; not all LWS members become Ready. | Do not deploy cross-node PP inference. |
+| [ECO-2045](https://jira.alauda.cn/browse/ECO-2045) | KServe | Enabling Router and Scheduler together makes the `InferencePool` creation be rejected, so the deployment fails. | Do not enable Router and Scheduler together. |
+| [ECO-2012](https://jira.alauda.cn/browse/ECO-2012) | KServe | `llmisvc-controller` restarts repeatedly and the conversion webhook refuses connections, so `LLMInferenceService` operations are unavailable. | Restart the controller to recover temporarily. |
+| [ECO-2124](https://jira.alauda.cn/browse/ECO-2124) | Envoy AI Gateway | If the gateway starts before the `InferencePool` CRD exists, all `HTTPRoute` resources report `BackendNotFound` and AI gateway routing does not work. | Install the `InferencePool` CRD (enable KServe) before enabling the AI gateway, or restart the gateway pods. |
+| [ECO-2043](https://jira.alauda.cn/browse/ECO-2043) | Envoy AI Gateway | Per-model `QuotaPolicy` rate limiting does not take effect, so requests that exceed the quota are not rejected. | Use caller-based quotas instead. |
+| [ECO-2011](https://jira.alauda.cn/browse/ECO-2011) | Envoy AI Gateway | Rate limiting by token and cached-token dimensions does not take effect, so requests that exceed the token budget are not rejected. | Use request-count (RPM) based rate limiting instead. |

@@ -2,15 +2,38 @@
 weight: 60
 ---
 
-# Use Kubeflow Model Registry
+# Use Alauda AI Platform Model Registry
 
-The Kubeflow Model Registry is a central repository for managing machine learning models, their versions, and associated metadata. It allows data scientists to publish models, track their lineage, and collaborate on model development.
+The Model Registry is a central repository for managing machine learning models, their versions, and associated metadata. It allows data scientists to publish models, track their lineage, and collaborate on model development.
+
+Alauda AI Platform ships this component as **Alauda AI Platform Model Registry** (operator version `v1.3.18-1`), built on Kubeflow Model Registry. Earlier releases labelled it `Alauda Build of Kubeflow Model Registry`. The name in OperatorHub, in the console, and in the CLI changed; the custom resources and the API did not.
+
+## Database requirement
+
+Starting with Alauda AI Platform 2.10, a Model Registry instance keeps its metadata in an external CloudNativePG `Cluster` instead of a PostgreSQL instance running inside the workload pod. As a result:
+
+- The target cluster must already have the `cloudnative-pg` operator installed; Alauda AI Platform does not install it. The 2.10 baseline binds `cloudnative-pg` v1.30.1-acp.2.
+- If CloudNativePG is missing, the database `Cluster` never becomes ready and the whole Model Registry is unavailable. Check with `kubectl get cluster -A` before creating an instance.
+- The database image, storage size, and storage class are properties of the `Cluster`, so CloudNativePG decides them rather than values carried inside the Model Registry chart. Values aimed at the old built-in database, such as a PostgreSQL image or a named PVC, are no longer honoured.
+- Storage, backup, and failover follow CloudNativePG semantics: a backup schedule configured on the `Cluster` protects the registry metadata, and a failover is a database failover rather than a pod restart.
+
+Alauda AI Platform 2.10 is a Fast release and does not support upgrades from previous releases; see [Upgrade Support](../upgrade/upgrade-from-previous-version.mdx). Back up the registry metadata before you move it anywhere.
+
+## Who creates the registry
+
+Installing Alauda AI Platform installs the Model Registry operator and creates the platform `ModelCatalog`, but it does not create a registry backend. A registry is created by an administrator, once per registry, and all registries live in the platform-managed `aml-model-registries` namespace:
+
+1. Switch to the **Administrator** view and open **Model Registries**.
+2. Select **Create Model Registry**, and enter a name, an optional display name, a storage class, an access mode, and the metadata storage size.
+3. Select **Create**. The list shows the registry as deploying until its database and server are ready.
+
+The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](../../deploy/model_management/model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
 
 ## Access the Model Registry
 
 1. **Open Dashboard**: Log in to the Kubeflow central dashboard.
-2. **Model Registry**: Click on **Model Registry** in the sidebar. This will take you to the list of registered models in your namespace.
-   > **Note**: If you do not see the Model Registry, ensure a Model Registry instance has been deployed in your namespace by the platform administrator.
+2. **Model Registry**: Click on **Model Registry** in the sidebar. This lists the registries the administrator created and that you have access to.
+   > **Note**: If you do not see the Model Registry, or it lists no registry, ask the platform administrator to create one and to grant your namespace access.
 
 ## Register a Model
 

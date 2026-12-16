@@ -1,0 +1,73 @@
+---
+weight: 42
+i18n:
+  title:
+    en: Pricing and Billing
+    zh: 计费与定价
+---
+
+# MaaS Pricing and Billing
+
+Alauda AI Platform 2.10 charges MaaS usage in platform currency alongside token counts. This page explains how a price is defined, how usage is priced, and what the usage report shows.
+
+Pricing is configured in YAML for now; the console does not edit prices. The platform currency is set once in **Administrator** > **Settings** > **Platform Configuration** > **MaaS > Pricing**, or `spec.values.maas.pricing.currency`. See [Platform Configuration](../../administer/platform_settings.mdx).
+
+## How a price is defined
+
+A price has two levels:
+
+1. **Upstream unit price** — one price per upstream, set on the `MaaSModelRef` entry that names the upstream service (`spec.backends[].pricing`). This is what the platform pays for that backend.
+2. **Subscription override price** — a subscription can price one of its models differently (`MaaSSubscription.spec.modelRefs[].pricing`). This is what a tenant is charged, and it is how a negotiated price for a single model is expressed.
+
+Each usage row is priced by looking for the subscription override first, then the unit price of the upstream that actually answered, and is left unpriced when neither exists. Because the upstream is part of the lookup, one published model with several backends prices each backend separately, and the report settles on the backend that answered rather than on the published model.
+
+A usage row is charged once: the report shows one amount, computed from whichever of the two levels applies, and not a separate cost column and charge column. The unit price is the platform's own cost basis for a backend, and an override is the negotiated price for a tenant.
+
+Both levels are expressed as prices per million tokens, with a separate rate for each token class:
+
+```yaml
+pricing:
+  version: team-a-q4
+  effectiveFrom: '2026-10-01T00:00:00Z'
+  perInputToken: '2.50'
+  perCachedToken: '0.50'
+  perOutputToken: '10.00'
+  perReasoningToken: '10.00'
+  # Needed whenever perCachedToken is set: declares whether the cached tokens
+  # are already included in the input tokens the upstream reports.
+  cachedIsSubsetOfInput: true
+```
+
+- **`version`** identifies the revision. It must be unique within one price key, and it cannot be reused even after the model is deleted and recreated with the same name.
+- **`effectiveFrom`** schedules the revision. Future-dated revisions are accepted, so you can pre-announce a price change; usage is priced at the revision in effect for the hour the usage happened, not at the current price. A subscription override may not start earlier than the next whole hour.
+- **Amounts are exact decimals** and are never rounded. The currency is the platform currency; changing `pricing.currency` after the first price exists is not supported.
+
+## How usage is priced
+
+- Usage is stored and priced per hour, in the billing period derived from the platform billing time zone. Reports group hours into days, billing periods, or months without re-pricing.
+- Rows with no tokens are free. That includes failed requests with no usage, rejected requests, and streams that were cut off before the upstream reported usage; a cut-off stream is still counted as a request, which is why request-count rate limiting exists. See [MaaS quotas and rate limits](quota_and_limits.mdx).
+- When a request fails over and the platform retries against another upstream, only the answering attempt is priced.
+- A model with no price cannot be called with a money-based allocation, and unpriced usage appears in the report separately (`unpricedTokens`) instead of being counted as zero.
+
+## What the usage report shows
+
+The administrator report (**MaaS** > **Report**) adds amounts to the token columns:
+
+| Column            | Meaning                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Amount / currency | The charge computed from the applied price revision.                                               |
+| Price version     | The revision the rate came from, so a report can be traced back to the price that produced it.     |
+| Unpriced tokens   | Tokens that no revision priced, because the model or the answering backend had no price in effect. |
+
+Group the report by client model, upstream model, subscription, user, or API key, and group time by hour, day, billing period, or month. Tenant-scoped groups are visible only within the tenant; platform administrators can select all tenants' subscriptions instead of only those in their own scope.
+
+:::info
+Amounts are calculated from the platform's price book and are meant for chargeback, showback, and quota decisions. They are not an invoice: taxes, discounts, and settlement are outside Alauda AI Platform.
+:::
+
+## Operational notes
+
+- **Set the currency first.** `pricing.currency` must be set before the first price is recorded. Prices recorded before a currency change keep their old currency and can take no new revision, so the change effectively splits the price book.
+- **Retire a price by removing it, not by zeroing it.** An empty price block means "no price", which makes the model unusable for money-based allocations; a price of `0` is a real free price.
+- **Give every backend a price when the model can be routed to several.** Otherwise usage that lands on the unpriced backend is reported but not charged.
+- **Check the price book status on the resource.** `status.priceBook` on the `MaaSModelRef` or `MaaSSubscription` lists the revision in effect (`current`), the next scheduled revision (`next`), all revisions recorded by that object (`recorded`), and revisions the platform refused (`refused`, with a reason). A revision can be refused when its version already exists or when it has no effect.

@@ -32,6 +32,8 @@ The endpoint normally has this form:
 https://<maas-gateway>/v1
 ```
 
+When DNS mapping or load balancing puts a different address in front of the gateway, the administrator configures **Client Access Address**, and the access list, the copy control, and the request examples show that address instead. Routing and TLS keep using the gateway's own address; only what you copy changes.
+
 Use the published model name shown in the access list as the `model` value in your request. This is the `clientModelName` configured by the administrator. Do not use the name of an underlying Kubernetes resource or provider deployment unless the administrator intentionally used that same name as the client model name.
 
 ## Create an API key
@@ -58,6 +60,8 @@ The key list shows the key name, status, subscription, creation time, and last-u
 - `revoked` — it has been disabled and cannot be used.
 
 You can **Revoke** an active key. After it is revoked, you can delete it from the list.
+
+An invalid, expired, or revoked key is always answered with `401 Unauthorized`; the gateway does not distinguish the three, so a `401` is not proof that a key was merely mistyped. The platform administrator can cap how long a key may stay valid, in which case the validity options you see are limited to that cap. Usage recorded before a key was revoked keeps the key, the user, and the subscription it belongs to, so reports stay attributable after revocation.
 
 ## Call a model
 
@@ -101,6 +105,25 @@ print(response.choices[0].message.content)
 ```
 
 Replace `<published-model-name>` with the client-facing model name shown in your **Access** list. The MaaS gateway selects an available upstream for that published model according to the administrator's priority and weight settings; your application does not need to know the backend service URL or provider model name.
+
+`GET /v1/models` lists only the models you are allowed to call, not the full platform catalogue. A model that exists but is in none of your subscriptions is absent from the list, and asking for it by name returns `404`.
+
+## Call a model with a platform login token
+
+When the platform administrator enables platform login tokens for inference, you can call a model with your platform login token instead of creating an API key. This is meant for tools you already sign in to, such as a coding agent or a notebook that carries your session token.
+
+- Send your platform login token as the bearer token. No MaaS API key is needed.
+- Name the subscription you want to use in the `X-MaaS-Subscription` header. The request is refused unless you are a member of that subscription.
+- If you name no subscription, the request uses your default subscription: the highest-priority subscription you are a member of that carries the `maas.alauda.io/default-subscription` label. If you have none, the request is refused.
+- The model never receives your login token; the gateway removes it before forwarding. Usage from these calls is recorded against your user and reported separately from API-key traffic, so you can see how much quota a tool consumed.
+
+  ```bash
+  curl "${MAAS_ENDPOINT}/chat/completions" \
+    -H "Authorization: Bearer ${PLATFORM_TOKEN}" \
+    -H "X-MaaS-Subscription: team-a" \
+    -H "Content-Type: application/json" \
+    -d '{"model": "<published-model-name>", "messages": [{"role": "user", "content": "Hello"}]}'
+  ```
 
 ## Streaming responses and completion check
 
@@ -156,6 +179,8 @@ Quota consumption is tracked per user, subscription, and model. Your API keys sh
 - Creating a second API key does not reset or increase your quota.
 - Requests made with your different keys count toward the same user allowance.
 - Other users have separate quota buckets.
+
+Limits exist at three independent levels and any of them can reject your request: a total budget for a period, token or request rate limits per time window, and a cap on requests in flight. For what each level means and which error it produces, see [MaaS Quotas and Rate Limits](quota_and_limits.mdx).
 
 When a quota window is close to its limit, reduce request volume or ask your administrator to review the subscription. When the quota is exhausted, the gateway returns `429 Too Many Requests`. The quota panel shows the configured limit, current usage when available, and the reset time.
 

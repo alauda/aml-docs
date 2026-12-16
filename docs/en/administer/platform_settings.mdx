@@ -1,0 +1,105 @@
+---
+weight: 60
+i18n:
+  title:
+    en: Platform Configuration
+    zh: 平台配置
+---
+
+# Platform Configuration
+
+Starting with Alauda AI Platform 2.10, administrators edit platform settings in a form instead of patching the `AmlCluster` YAML. Open **Administrator** > **Settings** > **Platform Configuration**.
+
+The page shows the platform's deployment state and a **Platform Values** section grouped by area. The **Config** tab exposes the supported fields with validation; the **YAML** tab shows the same configuration as YAML. Changing a value here updates the `default` `AmlCluster` and rolls the affected components.
+
+This page covers the groups that 2.10 added to the form. Other groups (**Global**, **OIDC**, **I18n**, **Deployment Topology**) are shown for convenience but are still documented where the feature lives, such as [Install Alauda AI Platform](../installation/ai-cluster.mdx).
+
+## MaaS > Gateway
+
+These settings map to `spec.values.maas.gateway`.
+
+| Field                                       | CR field                                                   | Default                                | Notes                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hostname                                    | `hostname`                                                 | —                                      | External hostname of the MaaS gateway.                                                                                                                                                                                                                                                                                                                                                                            |
+| Client Access Address                       | `clientAddress`                                            | empty                                  | The address clients actually use, such as `https://maas.example.com`. Set it when DNS mapping or load balancing make it differ from the gateway address. When set, `GET /v1/models`, the console's access guide, and the `curl` examples advertise it; routing, TLS, and `MaaSModelRef.status.endpoint` keep the gateway's own address. A scheme is required, and `/v1` is appended when the value names no path. |
+| TLS / TLS Certificate Secret / Cert Manager | `tls.enabled`, `tls.secretName`, `tls.certManager.enabled` | enabled / `maas-gateway-tls` / enabled | Listener TLS.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Service Type                                | `service.type`                                             | `NodePort`                             | `NodePort`, `LoadBalancer`, or `ClusterIP`.                                                                                                                                                                                                                                                                                                                                                                       |
+| Connection Buffer Limit                     | `connectionBufferLimit`                                    | `50Mi`                                 | The gateway buffers the whole request body to read the model name, so this is effectively the largest accepted request. `413` responses on large prompts usually mean this is too small.                                                                                                                                                                                                                          |
+| HTTP/2 Initial Stream Window                | `http2InitialStreamWindowSize`                             | `16Mi`                                 | Envoy Gateway's own default is `64Ki`, which returns `413` for HTTP/2 bodies larger than one window while the body is still being buffered.                                                                                                                                                                                                                                                                       |
+| HTTP/2 Initial Connection Window            | `http2InitialConnectionWindowSize`                         | `50Mi`                                 | Keep it no smaller than the stream window.                                                                                                                                                                                                                                                                                                                                                                        |
+
+## MaaS > Gateway Rate Limiting
+
+These settings map to `spec.values.maas.gateway.rateLimit` and control the gateway's global token rate-limit backend (the `envoy-ratelimit` deployment and Redis).
+
+| Field        | CR field      | Default        | Notes                                                                                                                                                   |
+| ------------ | ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Failure Mode | `failureMode` | `Allow`        | What the gateway does with a request when the rate-limit service gives no answer. `Allow` serves it without token limits, `Deny` refuses it with `500`. |
+| Timeout      | `timeout`     | Envoy's `20ms` | How long the gateway waits for the rate-limit answer before it applies Failure Mode. Gateway API duration, such as `50ms` or `1s`.                      |
+| Replicas     | `replicas`    | `1`            | `envoy-ratelimit` replicas.                                                                                                                             |
+
+## MaaS > API
+
+These settings map to `spec.values.maas.api` and `spec.values.maas.controller.auth`.
+
+| Field                          | CR field                                     | Default  | Notes                                                                                                                                                                            |
+| ------------------------------ | -------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API Key Limit per Subscription | `api.keyMaxPerSubscription`                  | `10`     | Active API keys one user may hold per subscription. Ephemeral keys are not counted.                                                                                              |
+| Allocation Failure Mode        | `api.allocation.failureMode`                 | `Deny`   | What a request on a subscription that carries an allocation gets when usage cannot be measured. `Deny` refuses the request, `Allow` lets it through.                             |
+| Allocation Cache TTL           | `controller.auth.allocationCacheTTL`         | `10`     | How long the gateway reuses one allocation verdict per subscription and member. Usage past an allocation can keep being served for up to this long; `0` checks on every request. |
+| Metadata Cache TTL             | `controller.auth.metadataCacheTTL`           | `60`     | Auth metadata cache, in seconds.                                                                                                                                                 |
+| Platform login tokens          | `api.oidc.dataPlane.enabled`, `...audiences` | disabled | See below.                                                                                                                                                                       |
+
+### Accept platform login tokens for inference
+
+Platform login tokens are accepted as an inference credential only when **Accept for inference** is on (`spec.values.maas.api.oidc.dataPlane.enabled`, chart default `false`).
+
+- A request with a platform login token names its subscription in the `X-MaaS-Subscription` header, and is refused unless the token's user is a member of that subscription.
+- A request that names no subscription goes to the user's default subscription: the highest-priority subscription they own that carries the `maas.alauda.io/default-subscription` label. It is refused when there is none.
+- **Allowed client IDs** (`audiences`) restricts which clients a token may have been issued to: the token's `aud` claim must name one of them. Left empty, a token issued to any client of the platform's identity provider is accepted.
+
+For the caller's side of this, see [Call a model with a platform login token](../deploy/maas/user.mdx).
+
+## MaaS > Pricing
+
+| Field             | CR field                            | Default | Notes                                                                                                                                                                                                                                                                                                    |
+| ----------------- | ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform Currency | `spec.values.maas.pricing.currency` | `CNY`   | ISO 4217 code such as `CNY` or `USD`. Every price, every amount in reports, and every money-based allocation is expressed in it. **Set it before the first price is recorded**: changing it afterwards is not supported, and prices recorded earlier keep their old currency and accept no new revision. |
+
+For how prices are recorded and how amounts appear in reports, see [MaaS pricing and billing](../deploy/maas/pricing_and_billing.mdx).
+
+## Where the same settings live in YAML
+
+The form writes to the `default` `AmlCluster`. The equivalent paths are:
+
+```yaml
+spec:
+  values:
+    maas:
+      gateway:
+        hostname: maas.example.com
+        clientAddress: https://maas.example.com
+        connectionBufferLimit: 50Mi
+        http2InitialStreamWindowSize: 16Mi
+        http2InitialConnectionWindowSize: 50Mi
+        rateLimit:
+          failureMode: Allow
+          timeout: 50ms
+          replicas: 2
+      api:
+        apiKeyMaxPerSubscription: 10
+        allocation:
+          failureMode: Deny
+        oidc:
+          dataPlane:
+            enabled: true
+            audiences:
+              - my-agent-client
+      controller:
+        auth:
+          allocationCacheTTL: 10
+      pricing:
+        currency: CNY
+```
+
+Apply with `kubectl -n <namespace> edit amlcluster default`, or save the form. Do not set these fields in both places at the same time; the form and a direct edit of the CR overwrite each other.

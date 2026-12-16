@@ -1,0 +1,53 @@
+---
+weight: 50
+i18n:
+  title:
+    en: Manage Serving Runtime Visibility
+    zh: 管理运行时可见性
+---
+
+# Manage Serving Runtime Visibility
+
+An administrator can hide a serving runtime so that users no longer pick it when creating an inference service. Hiding is a display decision: the runtime keeps working, and inference services that already use it keep running.
+
+This is different from disabling a runtime. Disabling changes KServe behaviour and affects existing services; hiding does not touch `spec.disabled` and changes no workload.
+
+## Hide or show a runtime
+
+1. Switch to the **Administrator** view.
+2. Open **Serving Runtimes**.
+3. Find the runtime, open the row actions, and click **Hide** or **Show**.
+
+The **Visibility** column shows the current state. The change takes effect immediately.
+
+Under the hood this sets the platform-hidden annotation on the `ClusterServingRuntime`:
+
+```bash
+kubectl annotate clusterservingruntime <runtime-name> 'cpaas.io/hidden=true'
+# show it again
+kubectl annotate clusterservingruntime <runtime-name> 'cpaas.io/hidden-'
+```
+
+The annotation key follows the platform base domain, so on an environment whose base domain is not `cpaas.io`, use that domain instead. The console writes the annotation it is configured with; prefer the console so you do not have to know the domain.
+
+## What hiding changes
+
+- The runtime disappears from the runtime selector when a user creates or updates a standard inference service.
+- An inference service that already references the hidden runtime is not modified, not restarted, and not rescheduled. It keeps running.
+- When a user edits such a service, the runtime stays selected and is marked as hidden. The reference can be kept as it is; once the user switches to another runtime, the hidden one cannot be selected again.
+- Hiding is not a security boundary. Users with cluster access can still reference the runtime through YAML, and a hidden runtime that already backs running services is still used.
+
+## When to hide a runtime instead of deleting it
+
+| Situation                                                                                   | Hide | Delete or disable                                 |
+| ------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------- |
+| The runtime is deprecated for new deployments but existing services still use it            | Yes  | —                                                 |
+| The runtime image was built for a specific accelerator and should not be offered in general | Yes  | —                                                 |
+| The runtime is broken and must not serve new requests                                       | —    | Disable it, or remove it after migrating services |
+| You want to reduce the list so users can find the supported runtimes                        | Yes  | —                                                 |
+
+Before hiding an accelerator-specific runtime, confirm that the runtime profile and hardware profile that go with it are still appropriate for the workloads that keep using it.
+
+## Custom runtimes
+
+If you built a runtime yourself, hiding works the same way. See [Custom inference runtime](custom_inference_runtime.mdx) for how a runtime is defined, and [Serving runtimes](../inference_service.mdx) for how a runtime is selected when publishing an inference service.

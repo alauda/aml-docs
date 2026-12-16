@@ -37,6 +37,17 @@ The following components are required by default:
 - **Alauda AI Platform Inference Management**
 - **Alauda Build of LeaderWorkerSet**
 
+In addition, install the **CloudNativePG** operator (`cloudnative-pg`, v1.30.1-acp.2 for this release) **before** installing Alauda AI Platform. Alauda AI Platform does not install it:
+
+- **Model Catalog** keeps its data in a CloudNativePG `Cluster`.
+- **Alauda AI Platform Model Registry** keeps its metadata in a CloudNativePG `Cluster`, starting with this release.
+
+Without CloudNativePG those two components do not become ready, and the console shows Model Catalog and Model Registry as unavailable. Verify it is present before you upload packages:
+
+```bash
+kubectl get cluster -A
+```
+
 ## Uploading packages
 
 Upload the **Alauda AI Platform** package to the cluster where Alauda AI Platform will run. Follow [Upload Packages](./package-upload.mdx) to prepare `violet`, configure platform or external-registry credentials, and upload the package.
@@ -115,6 +126,8 @@ spec:
   components:
     authorino:
       managementState: Managed
+    cnpg:
+      managementState: SharedManaged
     envoyAIGateway:
       managementState: Unmanaged
     envoyGateway:
@@ -162,6 +175,11 @@ spec:
       managementState: SharedManaged
     redis:
       managementState: SharedManaged
+    registryCatalog:
+      managementState: Managed
+      # Required when Managed: the OCI registry that hosts catalog model artifacts.
+      modelOciRegistryAddress: <registry-host>/<project>
+      registriesNamespace: aml-model-registries
     servingRuntimeNPUOperator:
       managementState: Unmanaged
     servingRuntimeOperator:
@@ -181,6 +199,7 @@ The `spec.components` field uses configuration keys that correspond to the follo
 | Component key | Product or Operator |
 |:--|:--|
 | `authorino` | **Alauda Build of Authorino** |
+| `cnpg` | **CloudNativePG** (SharedManaged) |
 | `envoyAIGateway` | **Alauda AI Platform Gateway** |
 | `envoyGateway` | **Alauda Build of Envoy Gateway** (SharedManaged) |
 | `feast` | **Alauda Build of Feast** |
@@ -191,6 +210,7 @@ The `spec.components` field uses configuration keys that correspond to the follo
 | `npuOperator` | **Alauda Build of NPU Operator** |
 | `postgres` | **PostgreSQL** (SharedManaged) |
 | `redis` | **Alauda Cache Service for Redis OSS** (SharedManaged) |
+| `registryCatalog` | **Alauda AI Platform Model Registry** operator and the platform `ModelCatalog` |
 | `servingRuntimeNPUOperator` | **Alauda AI Platform NPU Serving Runtime** |
 | `servingRuntimeOperator` | **Alauda AI Platform Serving Runtime** |
 | `trustyAI` | **Alauda Build of TrustyAI** |
@@ -528,6 +548,8 @@ with the target language code and providing the translated
 
 - **Source of PVC**: Choose whether to reuse an existing PVC or create a new one. Use `CreateNew` to let the installation create the PVC.
 - **StorageClass Name**: StorageClass used when creating a new PVC.
+
+Saving the configuration installs the Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
 
 ### Verification
 
