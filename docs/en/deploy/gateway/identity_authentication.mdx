@@ -127,7 +127,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   - `forwardClientIDHeader`: the header that carries the matched client identifier to the upstream and to later filters. Use the same name as the OIDC `claimToHeaders` target (`x-user-id`) so token quotas and usage metering see one consistent key across both auth paths.
   - `sanitize`: prevents the raw API key from leaking to the model backend or being logged downstream.
 
-  **If the gateway must stay in `envoy-gateway-system`**, `apiKeyAuth` enforcement is defeated by the same control-plane listener-skip described above, and no per-route `SecurityPolicy` change fixes it. The supported remedies are to move the `Gateway` and `AIGatewayRoute` to a dedicated namespace (preferred), or to upgrade Envoy AI Gateway to a release that narrows the listener-skip (v0.6.0 / Alauda `release-0.6.0-alauda`). A hand-rolled `EnvoyPatchPolicy` that edits the listener filter chain may serve as a temporary stopgap, but it is version-specific and fragile — it depends on the exact filter layout of the running Envoy build — and is not recommended for production.
+  **If the gateway must stay in `envoy-gateway-system`**, `apiKeyAuth` enforcement is defeated by the same control-plane listener-skip described above, and no per-route `SecurityPolicy` change fixes it. The supported remedy is to move the `Gateway` and `AIGatewayRoute` to a dedicated namespace. A hand-rolled `EnvoyPatchPolicy` that edits the listener filter chain may serve as a temporary stopgap, but it is version-specific and fragile — it depends on the exact filter layout of the running Envoy build — and is not recommended for production.
 </Steps>
 
 ## Verification

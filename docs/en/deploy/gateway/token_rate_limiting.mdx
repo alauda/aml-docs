@@ -105,7 +105,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   Add `llmRequestCosts` to the `AIGatewayRoute` so the gateway writes token counts into Envoy **dynamic metadata** (the per-request scratch space filters use to talk to each other) under the namespace `io.envoy.ai_gateway`. The rate-limit filter reads from this namespace in the next step.
 
   ```yaml
-  apiVersion: aigateway.envoyproxy.io/v1alpha1
+  apiVersion: aigateway.envoyproxy.io/v1beta1
   kind: AIGatewayRoute
   metadata:
     name: <aigatewayroute-name>
@@ -127,8 +127,17 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
     ```yaml
     - metadataKey: llm_weighted_cost
       type: CEL
-      cel: "input_tokens + output_tokens * 3"
+      cel: "input_tokens + output_tokens * 3u"
     ```
+
+    :::warning
+    Every token variable in a CEL cost expression is an **unsigned integer** (`uint`), so a numeric literal in an expression must carry the `u` suffix. `input_tokens + output_tokens * 3` is rejected at admission (`found no matching overload for '_*_' applied to '(uint, int)'`); write `3u`. Decimal coefficients are not supported either — `output_tokens * 0.5` fails to compile, and the expression must evaluate to a non-negative integer. For a fractional weight, go through double and cast back, and remember integer division truncates:
+
+    ```yaml
+    cel: "input_tokens + uint(double(output_tokens) * 1.5)"
+    cel: "input_tokens + cached_input_tokens / 10u + output_tokens * 6u"
+    ```
+    :::
 
   Apply and confirm the route is still accepted (the new field should not break translation):
 
@@ -184,12 +193,145 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   - `cost.response.metadata.key` must match a `metadataKey` declared on the route.
 </Steps>
 
+## Per-model quotas with QuotaPolicy
+
+The steps above throttle **requests** per caller: the budget lives in a `BackendTrafficPolicy` and is keyed by a client selector such as `x-user-id`. Envoy AI Gateway v1.1 also ships `QuotaPolicy` (`aigateway.envoyproxy.io/v1alpha1`), which caps the **total token consumption of a model** over a sliding window and rejects with `429 Too Many Requests` once every matching bucket is exhausted. Use it when the limit belongs to the model rather than to a caller.
+
+:::warning
+`QuotaPolicy` counting needs a dedicated quota rate-limit service, and Alauda AI Platform does not deploy it: `ai-gateway-controller` serves quota config over xDS on port `18002` and points an `ai_gateway_ratelimit_cluster` at `envoy-ai-gateway-ratelimit.envoy-gateway-system:8081`, a Service that nothing creates. The `envoy-ratelimit` and Redis that the platform does ship belong to the MaaS gateway — a separate control plane in the MaaS tenant namespace that serves `BackendTrafficPolicy` rules such as the one above, not this quota xDS channel. Until you deploy the service yourself (next subsection), a `QuotaPolicy` reports `Accepted=True` while requests beyond the quota still return `200`, because the quota filter fails open when its service is unreachable.
+:::
+
+### Deploy the quota rate-limit service
+
+The quota rate-limit service is the upstream `envoyproxy/ratelimit` process: it streams the quota config from `ai-gateway-controller` over xDS and keeps counters in Redis. Deploy it in `envoy-gateway-system` under the name the controller already expects, and no controller configuration has to change.
+
+Both dependencies are already in the cluster:
+
+- **Redis**: reuse the Redis you created for the token quota above, or any other instance from <ExternalSiteLink name="acp" href="appservice/redis/redis.html" children="Cache Service for Redis" />.
+- **Image**: the `envoy-ai-gateway-ratelimit` service runs the `envoyproxy/ratelimit` image that ships with the Envoy Gateway operator bundle, so the platform registry already carries it. Read the exact reference from the bundle instead of pulling it yourself:
+
+  ```bash
+  kubectl get packagemanifest envoy-gateway-operator \
+    -o jsonpath='{range .status.channels[0].currentCSVDesc.relatedImages[*]}{.name}{" = "}{.image}{"\n"}{end}' \
+    | grep ratelimit
+  ```
+
+Apply the Deployment and Service, replacing the image with the one you just read and the Redis address with yours:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: envoy-ai-gateway-ratelimit
+  namespace: envoy-gateway-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: envoy-ai-gateway-ratelimit
+  template:
+    metadata:
+      labels:
+        app: envoy-ai-gateway-ratelimit
+    spec:
+      containers:
+        - name: ratelimit
+          image: <ratelimit-image-from-the-bundle>
+          command: ["/bin/ratelimit"]
+          ports:
+            - name: grpc
+              containerPort: 8081
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: REDIS_SOCKET_TYPE
+              value: tcp
+            - name: REDIS_URL
+              value: <redis-host>:<redis-port>
+            - name: RUNTIME_ROOT
+              value: /data
+            - name: RUNTIME_SUBDIRECTORY
+              value: ratelimit
+            - name: USE_STATSD
+              value: "false"
+            - name: CONFIG_TYPE
+              value: GRPC_XDS_SOTW
+            - name: CONFIG_GRPC_XDS_NODE_ID
+              value: envoy-ai-gateway-ratelimit
+            - name: CONFIG_GRPC_XDS_SERVER_URL
+              value: ai-gateway-controller.envoy-gateway-system.svc.cluster.local:18002
+            - name: GRPC_PORT
+              value: "8081"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: envoy-ai-gateway-ratelimit
+  namespace: envoy-gateway-system
+spec:
+  type: ClusterIP
+  selector:
+    app: envoy-ai-gateway-ratelimit
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8081
+      targetPort: 8081
+```
+
+- `CONFIG_GRPC_XDS_NODE_ID` must stay `envoy-ai-gateway-ratelimit`: that is the node ID the controller serves quota config to. Without it the stream carries no config and every request is allowed.
+- `CONFIG_GRPC_XDS_SERVER_URL` must point at the `ai-gateway-controller` Service port `18002` (`ratelimit-xds`) in `envoy-gateway-system`.
+- Keep the Deployment and Service named `envoy-ai-gateway-ratelimit` in `envoy-gateway-system`. The controller's `--quotaRateLimitServiceAddr` defaults to that name (`envoy-ai-gateway-ratelimit.envoy-gateway-system`, port `8081` when no port is given); if you use another name, namespace, or port, set that argument to match in the operator install configuration.
+- If your Redis needs credentials or TLS, pass the image's usual `REDIS_AUTH` / `REDIS_TLS` variables with a Secret.
+- Requests are allowed when the service cannot be reached (`--quotaRateLimitFailureModeDeny=false` by default). Set `--quotaRateLimitFailureModeDeny=true` on the controller if you would rather refuse them.
+- The quota counter lives in this Redis, separate from the token-quota counters; a Redis restart drops accumulated quota usage for the current window.
+
+Verify the service picked up its config, then create a `QuotaPolicy` with a small budget and call the model past it:
+
+```bash
+kubectl -n envoy-gateway-system logs deploy/envoy-ai-gateway-ratelimit | head -20
+# expect the xDS config stream from ai-gateway-controller, then requests over the limit
+# answered with 429 Too Many Requests
+```
+
+The policy attaches to the backend that serves the model:
+
+```yaml
+apiVersion: aigateway.envoyproxy.io/v1alpha1
+kind: QuotaPolicy
+metadata:
+  name: my-quota-policy
+  namespace: <your-namespace>
+spec:
+  targetRefs:
+    - group: aigateway.envoyproxy.io
+      kind: AIServiceBackend
+      name: my-backend
+  perModelQuotas:
+    - modelName: my-model
+      quota:
+        mode: Shared              # the only supported mode
+        defaultBucket:
+          limit: 10000            # tokens in the window
+          duration: "1h"          # 1s, 1m, 1h or 1d
+        costExpression: "input_tokens + cached_input_tokens / 10u + output_tokens * 6u"
+```
+
+- **`modelName` must match the route.** `perModelQuotas[].modelName` is compared with the `modelNameOverride` of the `AIGatewayRoute` rule's `backendRefs` for that backend. If they differ, the quota is silently not applied.
+- **`duration`** must be exactly `1s`, `1m`, `1h`, or `1d`. Arbitrary multiples such as `30s` or `15m` are rejected.
+- **`costExpression`** defaults to `total_tokens`. The same CEL rules apply as in `llmRequestCosts`: the token variables are unsigned integers, literals need the `u` suffix (`6u`), and the result must be a non-negative integer.
+- **`bucketRules`** carve out dedicated quotas per tenant, keyed by request headers with `Exact`, `Distinct`, or `RegularExpression` matching. In the only supported mode, `Shared`, a request is charged to every matching rule **and** to `defaultBucket`, and is allowed while at least one matching bucket still has room.
+- **`shadowMode: true`** on a bucket rule evaluates and records the quota without rejecting, which is the safe way to size a limit before enforcing it. It cannot be set on `defaultBucket`.
+- When several `QuotaPolicy` resources define the same model for the same backend, the one whose namespace and name sort first wins.
+
+For the complete field reference, see the upstream [Quota Policy](https://aigateway.envoyproxy.io/docs/capabilities/traffic/quota-policy) documentation.
+
 ## Verification
 
 Drive a short burst with a valid identity token, then a request from a different identity, and confirm only the first identity is throttled:
 
 :::note
-With the realistic `200000` tokens/hour budget above, a handful of one-word requests consume well under 1% of the quota, so they would all return `200` and you would never observe a `429`. To see throttling in a short demo, temporarily shrink the budget — set `limit.requests: 200` and `unit: Minute` in the `BackendTrafficPolicy`, re-apply it, and restart the data-plane proxy (`kubectl rollout restart deployment -n envoy-gateway-system -l gateway.envoyproxy.io/owning-gateway-name=<gateway-name>`). Restore the real budget once the demo passes. Alternatively keep the production budget and send a few hundred calls with a large prompt and a long `max_tokens`.
+With the realistic `200000` tokens/hour budget above, a handful of one-word requests consume well under 1% of the quota, so they would all return `200` and you would never observe a `429`. To see throttling in a short demo, temporarily shrink the budget — set `limit.requests: 200` and `unit: Minute` in the `BackendTrafficPolicy` and re-apply it. Envoy Gateway pushes the new policy to the data plane over xDS, so no restart is needed: wait a few seconds and retry. Restore the real budget once the demo passes. Alternatively keep the production budget and send a few hundred calls with a large prompt and a long `max_tokens`.
 :::
 
 The verification below uses the JWT header `Authorization: Bearer`. If you configured **API-key** auth instead ([Authenticating Consumers](./identity_authentication) → "Authenticate with an API key"), the gateway reads the credential from the dedicated `X-API-Key` header — replace each `-H "Authorization: Bearer $TOKEN_…"` with `-H "X-API-Key: $TOKEN_…"`.
