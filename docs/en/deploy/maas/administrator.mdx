@@ -171,3 +171,26 @@ Click **Export CSV** to export the filtered report. The export dialog lets you g
 
 Usage data is intended for operational visibility, quota observation, and showback. It is not a billing settlement record.
 
+## Operational troubleshooting
+
+Use the following order when a MaaS request fails or a limit appears not to work:
+
+1. **Check the platform and Tenant state.** Confirm that the `AmlCluster`, the MaaS `Tenant`, the Gateway, Authorino, and the rate-limit backend are Ready before changing a subscription.
+2. **Check access first.** A missing, expired, or revoked API key returns `401`; a caller who is not a member of the subscription or whose subscription is not ready returns `403`. Confirm the key's subscription, subscribers, and model client name.
+3. **Check the published model.** Inspect the `MaaSModelRef` phase, backend readiness, priority/weight, and `status.upstreamHealth`. A backend that is ejected or not Ready will not serve traffic even if the subscription is valid.
+4. **Check the limit's condition.** For token and request limits, inspect the subscription's `RateLimitsAccepted`, `RateLimitsInRange`, and `tokenRateLimitStatuses` conditions. For concurrency, inspect the Tenant's `ConcurrencyLimitsReady` condition. A rejected policy or missing Redis can leave a request served without the expected limit.
+5. **Check Redis and failure mode.** The gateway rate-limit service and the concurrency limiter use Redis. If Redis or the rate-limit service is unavailable, `gateway.rateLimit.failureMode=Allow` serves requests without the affected limit; `Deny` returns `500`. This is different from an exhausted quota, which returns `429`, or an allocation rejection, which returns `403`.
+6. **Check the guardrail path.** Guardrails must be enabled on the Tenant, the selected built-in or custom configuration must be added to the Tenant, and the subscription model must reference it. A configuration change restarts the engine; check the Guardrails page and the engine/shim Pods before testing a request.
+
+Useful inspection commands:
+
+```bash
+kubectl -n <maas-namespace> get tenant,maassubscription,maasmodelref
+kubectl -n <maas-namespace> describe tenant default-tenant
+kubectl -n <maas-namespace> describe maassubscription <subscription-name>
+kubectl -n <maas-namespace> describe maasmodelref <model-name>
+kubectl -n <maas-namespace> get pods,svc
+```
+
+Do not fix a failed limit by deleting generated `BackendTrafficPolicy`, `SecurityPolicy`, `HTTPRoute`, ConfigMap, or Deployment resources. The MaaS controllers recreate them and may erase the evidence needed to diagnose the problem; inspect the owning CR and its conditions instead.
+

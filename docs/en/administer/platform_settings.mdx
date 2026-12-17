@@ -102,4 +102,23 @@ spec:
         currency: CNY
 ```
 
-Apply with `kubectl -n <namespace> edit amlcluster default`, or save the form. Do not set these fields in both places at the same time; the form and a direct edit of the CR overwrite each other.
+Save the form to update the `default` `AmlCluster`, or use `kubectl -n <namespace> edit amlcluster default` for a controlled YAML change. Do not set these fields in both places at the same time; the form and a direct edit of the CR overwrite each other.
+
+## Operational checks after a change
+
+A platform setting is declarative: the form updates the `AmlCluster`, and the affected operator or Helm release reconciles it. It is not a live process-level edit. After saving a change, verify the resource and wait for the affected component to become ready:
+
+```bash
+kubectl -n <namespace> get amlcluster default -o wide
+kubectl -n <namespace> describe amlcluster default
+kubectl -n <namespace> get pods -l app.kubernetes.io/part-of=maas
+```
+
+For a Gateway, rate-limit, or pricing change, confirm the generated MaaS resources and conditions before testing a request:
+
+```bash
+kubectl -n <maas-namespace> get tenant,maassubscription,maasmodelref
+kubectl -n <maas-namespace> describe tenant default-tenant
+```
+
+A YAML or form validation error leaves the previous valid value in effect. A valid change can still take time to roll out: gateway buffer and HTTP/2 changes are data-plane settings, rate-limit backend changes can recreate the `envoy-ratelimit` path, and pricing/currency changes affect admission and price-book reconciliation. Treat the component status and conditions as the source of truth rather than assuming that a successful form save means every Pod has already converged.

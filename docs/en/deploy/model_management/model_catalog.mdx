@@ -22,6 +22,19 @@ The catalog data ships as an OCI image. The platform resolves the image's tag to
 
 Nothing needs to be configured for this: it follows the catalog image named in the installation values. If you run a private mirror, point the catalog image at it and the same pin-and-poll behaviour follows the mirrored tag.
 
+### Check catalog rollout
+
+When new catalog data does not appear, inspect the ModelCatalog resource, its observed digest, and the catalog workload before changing the image tag:
+
+```bash
+NS=aml-model-registries
+kubectl -n "$NS" get modelcatalog default-model-catalog -o yaml
+kubectl -n "$NS" get pods,deploy,svc
+kubectl -n "$NS" describe modelcatalog default-model-catalog
+```
+
+A digest change can trigger a rollout without a component release. If the digest annotation does not change, check registry reachability and image pull credentials; if it changes but the workload is not Ready, inspect the generated Helm release and Pod events. Do not delete the ModelCatalog database Cluster while troubleshooting a data-image rollout.
+
 ## Database settings
 
 The catalog database runs as a CloudNativePG `Cluster`, so its storage, backup, and failover come from CloudNativePG rather than from a plain Deployment. The platform installs and manages the CloudNativePG operator through the `cnpg` component; keep it at `SharedManaged`. The 2.10 baseline uses the shared CloudNativePG operator package. If the `cnpg` package is missing or set to `Unmanaged`, the catalog database cannot become ready.

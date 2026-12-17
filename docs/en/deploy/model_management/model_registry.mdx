@@ -29,6 +29,52 @@ Installing Alauda AI Platform installs the Model Registry operator and creates t
 
 The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](../deploy/model_management/model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
 
+## Operate the registry database
+
+The registry database is the CloudNativePG `Cluster` named `<registry-name>-postgres` in the `aml-model-registries` namespace. The operator creates the database Secret, Service, and server Deployment from that Cluster; do not edit those generated objects directly.
+
+### Check health
+
+Use these commands when a registry is stuck in **Deploying**, the Model Registry page is empty, or requests return database errors:
+
+```bash
+NS=aml-model-registries
+REGISTRY=<registry-name>
+
+kubectl -n "$NS" get modelregistry "$REGISTRY"
+kubectl -n "$NS" get cluster "${REGISTRY}-postgres"
+kubectl -n "$NS" get pods,svc
+kubectl -n "$NS" describe cluster "${REGISTRY}-postgres"
+kubectl -n "$NS" logs deploy/"${REGISTRY}-deployment" --all-containers --tail=100
+```
+
+The CNPG `Cluster` should report Ready instances and the registry Deployment should have all replicas available. If the Cluster is not Ready, inspect the Cluster conditions and events first; restarting the Model Registry server does not repair a database that cannot elect a primary or mount its storage.
+
+### Backup and restore
+
+Configure backups on the CloudNativePG `Cluster`, not on the Model Registry Deployment. Use the backup and recovery mechanism supported by the installed CloudNativePG package and your platform storage/object-store policy. Before a destructive operation, record the Cluster manifest and verify that a recent backup is usable:
+
+```bash
+kubectl -n "$NS" get cluster "${REGISTRY}-postgres" -o yaml > "${REGISTRY}-postgres.cluster.yaml"
+kubectl -n "$NS" get backup -l "cnpg.io/cluster=${REGISTRY}-postgres"
+```
+
+A backup of the Model Registry application Deployment or its PVC alone is not a substitute for a consistent PostgreSQL backup. Test restores in a separate namespace or cluster before relying on them for recovery. Do not delete the CNPG Cluster, its PVCs, or its application Secret as a way to “reset” the registry; that can destroy metadata.
+
+### Storage and scaling
+
+Set the volume size and StorageClass through the Model Registry configuration before creating the registry. CloudNativePG can grow the volume when the storage class supports expansion; shrinking is not supported. The StorageClass is immutable after the Cluster is created, so create a new registry and migrate metadata rather than trying to change it in place.
+
+Do not change the PostgreSQL image or `existingClaim` values from the old embedded-database configuration. The 2.10 chart uses the image configured by CloudNativePG and provisions the Cluster's storage through CNPG.
+
+### Failover and maintenance
+
+CloudNativePG performs database failover. When the primary fails, expect the registry API to be unavailable briefly while CNPG promotes another instance; monitor the Cluster status and wait for Ready before restarting application pods. Do not manually delete the primary pod repeatedly or scale the registry server to hide a database failure. For planned maintenance, back up the registry first, then follow the CloudNativePG maintenance procedure for the installed operator version.
+
+### 2.10 migration note
+
+The chart contains a migration path for installations that used the old embedded PostgreSQL. The migration Job moves data into the CNPG Cluster and the Model Registry server may be temporarily unavailable while the migration is running. Because 2.10 is a Fast release, this migration path is technical compatibility logic, not a supported upgrade path from an earlier Alauda AI Platform release. Existing installations should be backed up and handled as a new installation unless a later release explicitly supports the upgrade.
+
 ## Access the Model Registry
 
 1. **Open Dashboard**: Log in to the Kubeflow central dashboard.
