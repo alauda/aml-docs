@@ -37,7 +37,7 @@ For the general upgrade policy, see [Upgrade Support](../upgrade/upgrade-from-pr
 - **Guardrails ship with built-in rule packs:** offline content, bias, prompt-injection, and data loss prevention checks work without a guardrail model. They are templates you add to a tenant, and a new installation starts with no guardrail configuration attached.
 - **Platform login tokens can call models:** a caller can use the platform login token instead of a MaaS API key, with the subscription named in a header or defaulted by label.
 - **Platform settings are edited in a form:** MaaS gateway, rate limiting, and pricing settings no longer require editing YAML. See [Platform Configuration](../administer/platform_settings.mdx).
-- **Model Registry uses an external CloudNativePG `Cluster`** for its metadata database and is now displayed as **Alauda AI Platform Model Registry**. The platform installs the CloudNativePG operator through the `cnpg` component; keep that component `SharedManaged` and make sure its package is uploaded with the platform package.
+- **Alauda AI Platform Model Registry v2.3.18-1 uses an external CloudNativePG `Cluster`** for its metadata database and is now displayed as **Alauda AI Platform Model Registry**. The platform installs the CloudNativePG operator through the `cnpg` component; keep that component `SharedManaged` and make sure its package is uploaded with the platform package.
 - **Serving runtimes can be hidden** from the runtime selector without disabling them.
 
 ### **Known Issues**
