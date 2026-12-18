@@ -1,11 +1,11 @@
 ---
 weight: 45
-title: Upgrade or Uninstall Data Connect Hub
+title: Upgrade or Uninstall Alauda AI Platform Data Connect Hub
 ---
 
-# Upgrade or Uninstall Data Connect Hub
+# Upgrade or Uninstall Alauda AI Platform Data Connect Hub
 
-This document describes the initial backend-only ACP integration. Follow the exact OperatorBundle version and compatibility information published for your Alauda AI release.
+This document describes the backend-only ACP integration in the v3.6.0 release. Follow the exact OperatorBundle version and compatibility information published for your Alauda AI release.
 
 ## Before upgrade
 
@@ -22,6 +22,19 @@ This document describes the initial backend-only ACP integration. Follow the exa
 ## Upgrade
 
 Upgrade the OperatorBundle through ACP OperatorHub. Keep `DataConnectService/default` in place. The controllers recreate or update their owned workloads and preserve the external database, original project Secrets, and mirror references.
+
+For production upgrades, use manual InstallPlan approval:
+
+```bash
+kubectl -n data-connect-hub-system patch subscription data-connect-hub-operator \
+  --type merge -p '{"spec":{"installPlanApproval":"Manual"}}'
+kubectl -n data-connect-hub-system get installplan
+kubectl -n data-connect-hub-system describe installplan <installplan-name>
+kubectl -n data-connect-hub-system patch installplan <installplan-name> \
+  --type merge -p '{"spec":{"approved":true}}'
+```
+
+If the subscription uses `installPlanApproval: Automatic`, OLM approves the InstallPlan without the last command.
 
 Verify:
 
@@ -42,6 +55,6 @@ Use the ACP OperatorHub rollback procedure only after checking the target bundle
 1. Delete `DataConnectService/default` while both controllers are still running.
 2. Wait for DCH workloads, certificates, ServiceMonitor, CA ConfigMap, and mirror metadata to be removed.
 3. Remove any project RoleBindings created for DCH access.
-4. Remove the OperatorBundle and CSV.
+4. Remove the OperatorBundle, CSV, and Subscription. Preserve the external database, `dch-database-config`, and original Alauda Connection Secrets.
 
-The operator must not delete the external PostgreSQL database, `dch-database-config`, or original Alauda Connection Secrets. Verify this in a non-production cluster before using the procedure operationally.
+The v3.6.0 bundle supports the `AllNamespaces` OperatorGroup (empty `spec`, ACP OperatorHub default) and `OwnNamespace` (explicit `targetNamespaces: [data-connect-hub-system]`). If reinstalling an older bundle fails with `AllNamespaces InstallModeType not supported`, upgrade to the v3.6.0 bundle or set the `OperatorGroup`'s `spec.targetNamespaces` to `[data-connect-hub-system]`.

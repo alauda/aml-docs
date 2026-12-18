@@ -1,15 +1,15 @@
 ---
 weight: 40
-title: Data Connect Hub Connections
+title: Alauda AI Platform Data Connect Hub Connections
 ---
 
-# Data Connect Hub Connections
+# Alauda AI Platform Data Connect Hub Connections
 
-The Alauda Connection Secret remains the source of truth. The DCH operator mirrors compatible Connection metadata into DCH without copying Secret values into the DCH database.
+The Alauda Connection Secret remains the source of truth. The Data Connect Hub operator mirrors compatible Connection metadata into DCH without copying Secret values into the DCH database.
 
 ## Compatible Connection types
 
-The initial integration mirrors only these providers. Other connectors, including Milvus, Elasticsearch, Neo4j, OCI, and HuggingFace, are not mirrored until their Alauda field mapping is validated.
+The v3.6.0 release mirrors only these providers. Other connectors, including Milvus, Elasticsearch, Neo4j, OCI, and HuggingFace, are not mirrored until their Alauda field mapping is validated.
 
 | Provider | DCH connector | Required Secret keys |
 |---|---|---|
@@ -18,7 +18,7 @@ The initial integration mirrors only these providers. Other connectors, includin
 | PGVector | `postgres` | `URI` |
 | URI | `uri` | `URI` |
 
-OCI registry and HuggingFace model-serving Connections remain normal Alauda Connections and are not copied into DCH.
+OCI registry and HuggingFace model-serving Connections remain normal Alauda Connections and are not copied into DCH. The DCH data-plane services still support the other compiled connectors through the upstream DCH API, subject to connector configuration.
 
 ## Automatic synchronization
 

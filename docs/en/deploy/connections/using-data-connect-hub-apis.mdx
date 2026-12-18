@@ -1,11 +1,11 @@
 ---
 weight: 45
-title: Use Data Connect Hub APIs
+title: Use Alauda AI Platform Data Connect Hub APIs
 ---
 
-# Use Data Connect Hub APIs
+# Use Alauda AI Platform Data Connect Hub APIs
 
-The initial integration provides REST and in-cluster Arrow Flight access. It does not provide a DCH UI.
+Alauda AI Platform Data Connect Hub provides REST and in-cluster Arrow Flight access in the v3.6.0 release. It does not provide a DCH UI.
 
 ## REST endpoint
 
@@ -28,6 +28,13 @@ curl --fail --cacert /etc/dch-ca/rest-ca.crt \
 ```
 
 The API uses Kubernetes TokenReview and SubjectAccessReview. A valid token without a DCH resource permission returns `403`; a missing or invalid token returns `401`.
+
+The wrapper publishes the public CA certificates in the `dch-acp-ca` ConfigMap under `rest-ca.crt` and `flight-ca.crt`. Mount only those public certificates into the workload, for example:
+
+```bash
+kubectl -n data-connect-hub-system get configmap dch-acp-ca \
+  -o jsonpath='{.data.rest-ca\.crt}' > rest-ca.crt
+```
 
 ## Python SDK with separate endpoints
 
@@ -65,7 +72,7 @@ Use the authentication and authorization guide for the complete RoleBinding exam
 
 ## Skipper REST route
 
-The AML Skipper route is disabled in the initial operator bundle. Do not enable `--external-rest` until Skipper trusts the DCH service CA and forwards the caller bearer token. When those gates pass, the public prefix is:
+The AML Skipper route is disabled in this release. Do not enable `--external-rest` until Skipper trusts the DCH service CA and forwards the caller bearer token. When those gates pass, the public prefix is:
 
 ```text
 /clusters/<cluster>/aml/data-connect-hub/api/v1alpha1/data/
