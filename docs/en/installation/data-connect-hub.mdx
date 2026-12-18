@@ -1,0 +1,130 @@
+---
+weight: 35
+title: Install Alauda AI Platform Data Connect Hub
+i18n:
+  title:
+    en: Install Alauda AI Platform Data Connect Hub
+    zh: 安装 Alauda AI Platform Data Connect Hub
+---
+
+# Install Alauda AI Platform Data Connect Hub
+
+Alauda AI Platform Data Connect Hub (DCH) is the Alauda distribution of Data Connect Hub. It provides REST and Arrow Flight APIs for reading data from supported PostgreSQL, S3-compatible, URI, Milvus, Elasticsearch, and Neo4j sources. It is a standalone optional OperatorHub component.
+
+The v3.6.0 release is backend-only and supports `linux/amd64` and `linux/arm64` clusters. It does not install a DCH dashboard, add an AML menu, modify the Connections UI, or install an AML BFF extension.
+
+## Prerequisites
+
+- Alauda AI Platform and OLM are installed on an ACP cluster.
+- The target ACP cluster runs on `linux/amd64` or `linux/arm64` and has cert-manager and Prometheus Operator.
+- PostgreSQL is provisioned externally. The operator does not create or manage PostgreSQL.
+- The PostgreSQL application user has the permissions needed by the DCH schema migrations.
+- The `cpaas-ca` ClusterIssuer is available, or the installation is adjusted to use the issuer approved for the cluster.
+
+## Create the external database Secret
+
+Create `data-connect-hub-system` and provision `dch-database-config` before creating the DCH application. Keep the files containing credentials outside Git.
+
+```bash
+kubectl create namespace data-connect-hub-system
+kubectl -n data-connect-hub-system create secret generic dch-database-config \
+  --from-file=secret-config.toml=/path/to/secret-config.toml \
+  --from-file=postgresql-ca.crt=/path/to/postgresql-ca.crt
+```
+
+`secret-config.toml` contains the PostgreSQL connection URL:
+
+```toml
+[database]
+url = "postgresql://<user>:<password>@<host>:5432/<database>?sslmode=verify-full"
+```
+
+The Secret is administrator-owned and is preserved during DCH uninstall.
+
+## Install the operator
+
+Install **Alauda AI Platform Data Connect Hub** (package name `data-connect-hub-operator`) from the ACP OperatorHub in `data-connect-hub-system`. The bundle supports both `AllNamespaces` and `OwnNamespace` install modes:
+
+- An empty `OperatorGroup` (the ACP OperatorHub default) selects `AllNamespaces`.
+- An `OperatorGroup` with `spec.targetNamespaces: [data-connect-hub-system]` selects `OwnNamespace`.
+
+The operator still reconciles only `DataConnectService` in `data-connect-hub-system`. `SingleNamespace` and `MultiNamespace` are not supported.
+
+OLM does not provide a CSV field for InstallPlan approval: `installPlanApproval` belongs to the Subscription. A Subscription created without `Manual` defaults to OLM's `Automatic` policy. For production installations, create the Subscription with `installPlanApproval: Manual` so the bundle and RBAC changes can be reviewed before they are applied:
+
+```yaml
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: data-connect-hub-operator
+  namespace: data-connect-hub-system
+spec:
+  channel: stable
+  name: data-connect-hub-operator
+  source: platform
+  sourceNamespace: cpaas-system
+  installPlanApproval: Manual
+```
+
+Review and approve the InstallPlan:
+
+```bash
+kubectl -n data-connect-hub-system get installplan
+kubectl -n data-connect-hub-system describe installplan <installplan-name>
+kubectl -n data-connect-hub-system patch installplan <installplan-name> \
+  --type merge -p '{"spec":{"approved":true}}'
+```
+
+ACP OperatorHub and the automated smoke environment create subscriptions with `installPlanApproval: Automatic`; in that mode OLM approves InstallPlans without an extra step. To change an existing Subscription to manual approval for future upgrades, patch it with:
+
+```bash
+kubectl -n data-connect-hub-system patch subscription data-connect-hub-operator \
+  --type merge -p '{"spec":{"installPlanApproval":"Manual"}}'
+```
+
+To make manual approval the OperatorHub default for this component, the ACP OperatorHub install template or an admission policy that mutates Subscription creation must set it; the operator CSV cannot enforce `installPlanApproval`.
+
+Wait for the CSV and controller Deployments:
+
+```bash
+kubectl -n data-connect-hub-system get csv,deploy
+kubectl -n data-connect-hub-system wait \
+  --for=condition=Available deployment/data-connect-hub-operator \
+  --timeout=300s
+```
+
+Do not add a separate image pull secret; the platform subscription supplies registry access. cert-manager and Prometheus Operator are cluster prerequisites, not OLM-owned APIs, so the CSV does not declare them as required CRDs.
+
+## Create the application
+
+The installation API is the upstream `DataConnectService` CR. This release supports exactly one instance named `default` in `data-connect-hub-system`.
+
+```yaml
+apiVersion: dataconnecthub.opendatahub.io/v1alpha1
+kind: DataConnectService
+metadata:
+  name: default
+  namespace: data-connect-hub-system
+spec:
+  restService:
+    replicas: 1
+  flightService:
+    replicas: 1
+```
+
+Apply and verify it:
+
+```bash
+kubectl apply -f dataconnectservice.yaml
+kubectl -n data-connect-hub-system get dataconnectservice default -o yaml
+kubectl -n data-connect-hub-system get certificate
+kubectl -n data-connect-hub-system get deployment,service
+```
+
+The wrapper creates service certificates and a CA distribution ConfigMap. The operand controller creates REST and Flight Services without OpenShift Routes, Gateway API resources, Ingress, or Istio resources.
+
+## Next steps
+
+- [Use Data Connect Hub APIs](../deploy/connections/using-data-connect-hub-apis.mdx)
+- [Configure automatic Connection synchronization](../deploy/connections/data-connect-hub.mdx)
+- [Upgrade or uninstall Alauda AI Platform Data Connect Hub](../upgrade/data-connect-hub.mdx)
