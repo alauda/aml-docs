@@ -2,9 +2,23 @@
 weight: 50
 ---
 
-# Release notes: v0.20.1-1
+# Release notes
 
-## Highlights
+## v0.20.1-2 \{#v0201-2}
+
+This release supports ACP v4.1 - v4.5 on amd64 and arm64.
+
+Corrects a hardware discovery issue on Kunpeng 950 systems. A CPU could be
+mistaken for an Ascend NPU even when the node had no NPU. NFD no longer
+publishes Unified Bus (UB) device labels or the `ub.device` feature used by custom rules.
+
+Before upgrading, [check selectors and custom discovery settings](./upgrade)
+that depend on UB labels or `ub.device`. After the upgrade, verify the running worker image
+and check for stale labels. For supported platforms, see [Supported versions](./validated_versions).
+
+## v0.20.1-1 \{#v0201-1}
+
+### Highlights
 
 - Delivered NFD as the `nfd-operator` Operator Bundle.
 - Added amd64 and arm64 package support.
@@ -12,7 +26,7 @@ weight: 50
   `NodeFeatureDiscovery` custom resource.
 - Updated the component dependencies and runtime packaging for this release.
 
-## Compatibility
+### Compatibility
 
 See [Supported versions](./validated_versions) for the supported ACP releases
 and architectures.
