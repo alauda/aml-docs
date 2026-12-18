@@ -50,18 +50,7 @@ Install **Alauda AI Platform Data Connect Hub** (package name `data-connect-hub-
 
 The operator still reconciles only `DataConnectService` in `data-connect-hub-system`. `SingleNamespace` and `MultiNamespace` are not supported.
 
-For production installations, use manual InstallPlan approval so the bundle and RBAC changes can be reviewed before they are applied:
-
-```bash
-kubectl -n data-connect-hub-system patch subscription data-connect-hub-operator \
-  --type merge -p '{"spec":{"installPlanApproval":"Manual"}}'
-kubectl -n data-connect-hub-system get installplan
-kubectl -n data-connect-hub-system describe installplan <installplan-name>
-kubectl -n data-connect-hub-system patch installplan <installplan-name> \
-  --type merge -p '{"spec":{"approved":true}}'
-```
-
-ACP OperatorHub and the automated smoke environment create subscriptions with `installPlanApproval: Automatic`; in that mode OLM approves InstallPlans without an extra step. When creating a Subscription directly with YAML, set `installPlanApproval: Manual` if approval is required:
+OLM does not provide a CSV field for InstallPlan approval: `installPlanApproval` belongs to the Subscription. A Subscription created without `Manual` defaults to OLM's `Automatic` policy. For production installations, create the Subscription with `installPlanApproval: Manual` so the bundle and RBAC changes can be reviewed before they are applied:
 
 ```yaml
 apiVersion: operators.coreos.com/v1alpha1
@@ -76,6 +65,24 @@ spec:
   sourceNamespace: cpaas-system
   installPlanApproval: Manual
 ```
+
+Review and approve the InstallPlan:
+
+```bash
+kubectl -n data-connect-hub-system get installplan
+kubectl -n data-connect-hub-system describe installplan <installplan-name>
+kubectl -n data-connect-hub-system patch installplan <installplan-name> \
+  --type merge -p '{"spec":{"approved":true}}'
+```
+
+ACP OperatorHub and the automated smoke environment create subscriptions with `installPlanApproval: Automatic`; in that mode OLM approves InstallPlans without an extra step. To change an existing Subscription to manual approval for future upgrades, patch it with:
+
+```bash
+kubectl -n data-connect-hub-system patch subscription data-connect-hub-operator \
+  --type merge -p '{"spec":{"installPlanApproval":"Manual"}}'
+```
+
+To make manual approval the OperatorHub default for this component, the ACP OperatorHub install template or an admission policy that mutates Subscription creation must set it; the operator CSV cannot enforce `installPlanApproval`.
 
 Wait for the CSV and controller Deployments:
 
