@@ -1,0 +1,34 @@
+---
+weight: 70
+---
+
+# Troubleshoot Node Feature Discovery
+
+## The Operator is installed but node labels are missing
+
+```bash
+kubectl get nodefeaturediscoveries.aml.dev -A
+kubectl -n node-feature-discovery get deployment,daemonset,pods -o wide
+kubectl get nodefeatures.nfd.k8s-sigs.io -A
+```
+
+If there is no `NodeFeatureDiscovery` instance, [create one](./install).
+Otherwise, check that a worker runs on the affected node and that the master
+is ready. Inspect the worker with `kubectl -n node-feature-discovery describe pod <worker-pod>`.
+Check scheduling events, image pull errors and any custom worker settings.
+If the worker is healthy, confirm the node actually has the requested feature.
+
+## A UB label remains after the upgrade
+
+```bash
+kubectl -n node-feature-discovery get pods \
+  -o custom-columns='POD:.metadata.name,NODE:.spec.nodeName,IMAGES:.spec.containers[*].image'
+kubectl get nodes -l feature.node.kubernetes.io/ub-0002_cc08_a001.present=true
+```
+
+An upgraded Operator does not prove that the workers have been upgraded.
+If a worker still uses the previous image, [check the image tag](./upgrade).
+After the rollout, allow time for discovery to run again. If the label persists,
+check for custom rules or other controllers that set it. Confirm the label
+owner and any workload dependencies before removing it. Do not delete all
+NFD labels or use the UB label as proof of an Ascend NPU.

@@ -4,6 +4,78 @@ weight: 30
 
 # Upgrade Node Feature Discovery
 
+## Upgrade from v0.20.1-1 to v0.20.1-2
+
+This procedure is for the `nfd-operator` Operator Bundle, not the older
+[Cluster Plugin](./install#migration-from-the-old-cluster-plugin).
+
+### Before the upgrade
+
+Find the existing resource. The examples use `node-feature-discovery` for both
+its name and namespace. Substitute your actual values, including `nfd` if
+that is the name of your existing instance.
+
+```bash
+kubectl get nodefeaturediscoveries.aml.dev -A
+kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery \
+  -o yaml > nfd-before-upgrade.yaml
+kubectl get nodes -l feature.node.kubernetes.io/ub-0002_cc08_a001.present=true
+```
+
+Review node selectors, affinity rules and discovery rules that use
+`feature.node.kubernetes.io/ub-*` labels. Replace those dependencies before
+upgrading. New Pods that require a removed label may stay Pending. If you
+customized the worker configuration, remove settings for the `ub` source.
+Do not use a Kunpeng CPU label to select Ascend NPU nodes.
+
+Inspect `spec.image.tag` in `nfd-before-upgrade.yaml` and confirm that the
+target image is available before approving the upgrade.
+
+Even if no nodes matched the previous check, look for custom rules that use
+`ub.device`. This feature is also removed in v0.20.1-2. Labels created by
+these rules can have names that do not contain `ub-`.
+
+```bash
+kubectl get nodefeaturerules.nfd.k8s-sigs.io -o yaml | grep -n -C 5 'ub\.device'
+```
+
+For each match, review the full rule and identify the labels it creates.
+Update the rule and dependent workloads before upgrading. If the command
+fails because of permissions, ask a cluster administrator to check the rules.
+
+### Upgrade and verify
+
+1. Upload `nfd-operator` v0.20.1-2. In **Administrator > Marketplace > OperatorHub**,
+   upgrade the existing subscription. Wait for `nfd-operator.v0.20.1-2` to reach **Succeeded**.
+2. Inspect `spec.image.tag` in the full resource so you can distinguish an
+   absent field from an explicit empty string:
+
+   ```bash
+   kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery -o yaml
+   ```
+
+   If `tag` is absent, leave it unset. If it is `""` or pins an older image,
+   verify that the packaged image is available in your registry. To use the
+   Operator's default image, remove the override with the command below.
+   Do not set `tag` to `""`; that can select `v0.20.1` instead of `v0.20.1-2`.
+
+   ```bash
+   kubectl -n node-feature-discovery patch nodefeaturediscoveries.aml.dev node-feature-discovery \
+     --type merge -p '{"spec":{"image":{"tag":null}}}'
+   ```
+
+   If your deployment requires a pinned image, set `spec.image.tag` to
+   `v0.20.1-2` instead of removing it. Keep any intentional custom image
+   override until you have confirmed the replacement with its owner.
+
+3. [Verify the installation](./install#verify-the-installation). Confirm that the
+   worker Pods use the new image and check the UB label again after discovery
+   runs. If a label remains, follow [Troubleshooting](./troubleshooting).
+
+## Earlier upgrade to v0.20.1-1
+
+The following example uses the existing resource named `nfd`.
+
 The supported upgrade path is from `nfd-operator.v0.20.1-alauda.2` to
 `nfd-operator.v0.20.1-1` through OperatorHub. The existing
 `NodeFeatureDiscovery` CR is preserved.
