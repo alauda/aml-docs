@@ -10,10 +10,10 @@ This release supports ACP v4.1 - v4.5 on amd64 and arm64.
 
 Corrects a hardware discovery issue on Kunpeng 950 systems. A CPU could be
 mistaken for an Ascend NPU even when the node had no NPU. NFD no longer
-publishes Unified Bus (UB) device labels.
+publishes Unified Bus (UB) device labels or the `ub.device` feature used by custom rules.
 
 Before upgrading, [check selectors and custom discovery settings](./upgrade)
-that depend on UB labels. After the upgrade, verify the running worker image
+that depend on UB labels or `ub.device`. After the upgrade, verify the running worker image
 and check for stale labels. For supported platforms, see [Supported versions](./validated_versions).
 
 ## v0.20.1-1 \{#v0201-1}
