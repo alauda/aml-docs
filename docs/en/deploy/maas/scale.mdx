@@ -25,7 +25,9 @@ Do not size Authorino by CPU alone. Monitor authorization latency, request queui
 
 ## Rate limiter
 
-The rate limiter enforces per-subscription token quotas. Size its replicas and resources against the actual request rate and the rate-limiting policies in use, and verify under your expected traffic profile.
+The rate limiter enforces per-subscription token and request quotas. Size its replicas and resources against the actual request rate and the rate-limiting policies in use, and verify under your expected traffic profile. It uses the Redis configured for the MaaS gateway; scale the Redis connection pool and backend capacity together with the `envoy-ratelimit` replicas.
+
+When changing the rate-limit backend, first verify the Redis endpoint and credentials, then apply the `AmlCluster` change and wait for the `envoy-ratelimit` Deployment and Gateway to become Ready. `failureMode: Allow` serves requests without a token/request limit while the backend is unavailable; `failureMode: Deny` returns `500`. Neither setting changes allocation decisions, which are checked by `maas-api`.
 
 ## Guardrail engine and shim
 
@@ -41,7 +43,7 @@ Most MaaS components are configured on the MaaS `Tenant`:
 - Authorino: `spec.authorinoDeployment`
 - Guardrail engine and shim: `spec.guardrails.engine` and `spec.guardrails.shim`
 
-The global rate limiter (`envoy-ratelimit`) is the exception. It is configured on the `AmlCluster` that installs MaaS, under `spec.values.maas.gateway.rateLimit`.
+The global rate limiter (`envoy-ratelimit`) is the exception. It is configured on the `AmlCluster` that installs MaaS, under `spec.values.maas.gateway.rateLimit`. Do not confuse this MaaS rate limiter with the optional `envoy-ai-gateway-ratelimit` process used by Envoy AI Gateway `QuotaPolicy`; they use different configuration paths.
 
 The `engine.replicas` and `shim.replicas` fields control the Guardrail engine and shim replica counts. For the Guardrail engine, keep each pod at 1 CPU and scale by increasing `engine.replicas`.
 

@@ -2,15 +2,84 @@
 weight: 60
 ---
 
-# Use Kubeflow Model Registry
+# Use Alauda AI Platform Model Registry
 
-The Kubeflow Model Registry is a central repository for managing machine learning models, their versions, and associated metadata. It allows data scientists to publish models, track their lineage, and collaborate on model development.
+The Model Registry is a central repository for managing machine learning models, their versions, and associated metadata. It allows data scientists to publish models, track their lineage, and collaborate on model development.
+
+Alauda AI Platform ships this component as **Alauda AI Platform Model Registry v2.3.18-1**, built on Kubeflow Model Registry. Earlier releases labelled it `Alauda Build of Kubeflow Model Registry`. The name in OperatorHub, in the console, and in the CLI changed; the custom resources and the API did not.
+
+## Database requirement
+
+Starting with Alauda AI Platform 2.10, a Model Registry instance keeps its metadata in an external CloudNativePG `Cluster` instead of a PostgreSQL instance running inside the workload pod. As a result:
+
+- `cloudnative-pg` v1.30.1-acp.2 is installed and managed by the platform's `cnpg` component for the 2.10 baseline. Upload the shared CloudNativePG operator package with Alauda AI Platform and keep `cnpg` at `SharedManaged`.
+- If the `cnpg` package is missing or the component is set to `Unmanaged`, the database `Cluster` never becomes ready and the whole Model Registry is unavailable. After the `AmlCluster` is reconciled, check with `kubectl get pods -n cnpg-system` and `kubectl get clusters.postgresql.cnpg.io -A`.
+- The database image, storage size, and storage class are properties of the `Cluster`, so CloudNativePG decides them rather than values carried inside the Model Registry chart. Values aimed at the old built-in database, such as a PostgreSQL image or a named PVC, are no longer honoured.
+- Storage, backup, and failover follow CloudNativePG semantics: a backup schedule configured on the `Cluster` protects the registry metadata, and a failover is a database failover rather than a pod restart.
+
+Alauda AI Platform 2.10 is a Fast release and does not support upgrades from previous releases; see [Upgrade Support](../../upgrade/upgrade-from-previous-version.mdx). Back up the registry metadata before you move it anywhere.
+
+## Who creates the registry
+
+Installing Alauda AI Platform installs the Model Registry operator and creates the platform `ModelCatalog`, but it does not create a registry backend. A registry is created by an administrator, once per registry, and all registries live in the platform-managed `aml-model-registries` namespace:
+
+1. Switch to the **Administrator** view and open **Model Registries**.
+2. Select **Create Model Registry**, and enter a name, an optional display name, a storage class, an access mode, and the metadata storage size.
+3. Select **Create**. The list shows the registry as deploying until its database and server are ready.
+
+The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](./model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
+
+## Operate the registry database
+
+The registry database is the CloudNativePG `Cluster` named `<registry-name>-postgres` in the `aml-model-registries` namespace. The operator creates the database Secret, Service, and server Deployment from that Cluster; do not edit those generated objects directly.
+
+### Check health
+
+Use these commands when a registry is stuck in **Deploying**, the Model Registry page is empty, or requests return database errors:
+
+```bash
+NS=aml-model-registries
+REGISTRY=<registry-name>
+
+kubectl -n "$NS" get modelregistry "$REGISTRY"
+kubectl -n "$NS" get cluster "${REGISTRY}-postgres"
+kubectl -n "$NS" get pods,svc
+kubectl -n "$NS" describe cluster "${REGISTRY}-postgres"
+kubectl -n "$NS" logs deploy/"${REGISTRY}-deployment" --all-containers --tail=100
+```
+
+The CNPG `Cluster` should report Ready instances and the registry Deployment should have all replicas available. If the Cluster is not Ready, inspect the Cluster conditions and events first; restarting the Model Registry server does not repair a database that cannot elect a primary or mount its storage.
+
+### Backup and restore
+
+Configure backups on the CloudNativePG `Cluster`, not on the Model Registry Deployment. Use the backup and recovery mechanism supported by the installed CloudNativePG package and your platform storage/object-store policy. Before a destructive operation, record the Cluster manifest and verify that a recent backup is usable:
+
+```bash
+kubectl -n "$NS" get cluster "${REGISTRY}-postgres" -o yaml > "${REGISTRY}-postgres.cluster.yaml"
+kubectl -n "$NS" get backup -l "cnpg.io/cluster=${REGISTRY}-postgres"
+```
+
+A backup of the Model Registry application Deployment or its PVC alone is not a substitute for a consistent PostgreSQL backup. Test restores in a separate namespace or cluster before relying on them for recovery. Do not delete the CNPG Cluster, its PVCs, or its application Secret as a way to “reset” the registry; that can destroy metadata.
+
+### Storage and scaling
+
+Set the volume size and StorageClass through the Model Registry configuration before creating the registry. CloudNativePG can grow the volume when the storage class supports expansion; shrinking is not supported. The StorageClass is immutable after the Cluster is created, so create a new registry and migrate metadata rather than trying to change it in place.
+
+Do not change the PostgreSQL image or `existingClaim` values from the old embedded-database configuration. The 2.10 chart uses the image configured by CloudNativePG and provisions the Cluster's storage through CNPG.
+
+### Failover and maintenance
+
+CloudNativePG performs database failover. When the primary fails, expect the registry API to be unavailable briefly while CNPG promotes another instance; monitor the Cluster status and wait for Ready before restarting application pods. Do not manually delete the primary pod repeatedly or scale the registry server to hide a database failure. For planned maintenance, back up the registry first, then follow the CloudNativePG maintenance procedure for the installed operator version.
+
+### 2.10 migration note
+
+The chart contains a migration path for installations that used the old embedded PostgreSQL. The migration Job moves data into the CNPG Cluster and the Model Registry server may be temporarily unavailable while the migration is running. Because 2.10 is a Fast release, this migration path is technical compatibility logic, not a supported upgrade path from an earlier Alauda AI Platform release. Existing installations should be backed up and handled as a new installation unless a later release explicitly supports the upgrade.
 
 ## Access the Model Registry
 
 1. **Open Dashboard**: Log in to the Kubeflow central dashboard.
-2. **Model Registry**: Click on **Model Registry** in the sidebar. This will take you to the list of registered models in your namespace.
-   > **Note**: If you do not see the Model Registry, ensure a Model Registry instance has been deployed in your namespace by the platform administrator.
+2. **Model Registry**: Click on **Model Registry** in the sidebar. This lists the registries the administrator created and that you have access to.
+   > **Note**: If you do not see the Model Registry, or it lists no registry, ask the platform administrator to create one and to grant your namespace access.
 
 ## Register a Model
 
@@ -37,7 +106,7 @@ You can register models directly from your Jupyter Notebook using the `model-reg
 
 **Prerequisites**:
 - Install the client: `python -m pip install model-registry=="0.3.5" kserve=="0.13"`
-- Ensure you have access to the Model Registry service. If running inside a Kubeflow Notebook, you can use the internal service DNS (e.g. `http://model-registry-service.<namespace>.svc:8080`).
+- Ensure you have access to the Model Registry service. If running inside a Kubeflow Notebook, use the registry's service DNS: `http://<registry-name>-service.<namespace>.svc:8080`.
 
 **Sample Code**:
 
@@ -48,9 +117,10 @@ from model_registry import ModelRegistry
 
 # 1. Connect to the Model Registry
 # Replace with your actual Model Registry service host/port
-# Inside cluster, typically: "http://model-registry-service.<namespace>.svc.cluster.local:8080"
+# Inside the cluster, use the service created for the registry:
+# "http://<registry-name>-service.<namespace>.svc.cluster.local:8080"
 registry = ModelRegistry(
-    server_address="http://model-registry-service.kubeflow.svc.cluster.local",
+    server_address="http://<registry-name>-service.<namespace>.svc.cluster.local",
     port=8080,
     author="your name",
     is_secure=False

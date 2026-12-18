@@ -6,11 +6,11 @@ weight: 20
 
 This guide explains how platform administrators manage Model as a Service (MaaS): import model services, create published models with one or more upstreams, create subscriptions, enforce token quotas, configure optional guardrails, and review usage.
 
-For the product overview, see [Model as a Service (MaaS)](intro.mdx). For the developer workflow, see [MaaS User Guide](user.mdx).
+For the product overview, see [Model as a Service (MaaS)](intro.mdx). For the developer workflow, see [MaaS User Guide](user.mdx). For budgets, rate limits, and concurrency ceilings, see [MaaS Quotas and Rate Limits](quota_and_limits.mdx). For prices and the amount columns in the usage report, see [MaaS Pricing and Billing](pricing_and_billing.mdx).
 
 ## Make a platform inference service available to MaaS
 
-In Alauda AI Platform 2.9, an inference service is an upstream candidate; it is not itself a published MaaS model. `InferenceService` and `LLMInferenceService` are supported.
+In Alauda AI Platform, an inference service is an upstream candidate; it is not itself a published MaaS model. `InferenceService` and `LLMInferenceService` are supported.
 
 1. Open the project or namespace that contains the inference service.
 2. Open the service management page.
@@ -22,7 +22,7 @@ This action does not create or delete a `MaaSModelRef`. Published models, their 
 
 ## Import an external model service
 
-Use an external model service when the model is hosted outside the platform or is not represented by an `InferenceService` or `LLMInferenceService`. The 2.9 console imports OpenAI-compatible endpoints with an optional Bearer API key; this is not a native Azure, Bedrock, or GCP credential configuration workflow.
+Use an external model service when the model is hosted outside the platform or is not represented by an `InferenceService` or `LLMInferenceService`. The console imports OpenAI-compatible endpoints with an optional Bearer API key; this is not a native Azure, Bedrock, or GCP credential configuration workflow.
 
 1. In the **Administrator** view, open **MaaS** → **Models**.
 2. On the **Model Services** tab, click **Import External Model Service**.
@@ -55,6 +55,15 @@ One published model can combine multiple providers or self-hosted services. For 
 - Retry does not permanently change an upstream's priority or health state. A streaming response cannot move to another upstream after the response has started.
 - Retrying can cause a provider to process a request more than once; use it only when the request semantics allow it.
 
+### How healthy upstreams are kept in rotation
+
+Retry is per-request failover: the next request starts again at the highest-priority upstream even if the previous one failed. To take a failing upstream out of the rotation across requests, MaaS uses Envoy outlier detection, which is on by default:
+
+- A model published with **two or more upstreams** passively ejects an upstream that keeps failing. Requests go to the remaining upstreams at the same priority, then to the next priority tier. After a cooldown, or after an active probe succeeds, the upstream is put back.
+- A model published with **one upstream** fails fast instead: connection failures, resets, and per-try timeouts are reported to the caller immediately instead of being queued behind a dead backend.
+- `spec.healthCheck` on the published model replaces the default with your own thresholds, and `healthCheck.disabled: true` turns cross-request ejection off.
+- The console shows each upstream's health on the published model, including which backends are currently ejected. The controller reads the eject state from each gateway replica and writes it to `status.upstreamHealth` on the `MaaSModelRef`. `HealthCheckCompatible=False` in `status.conditions` warns that the configured health check cannot work for this backend, typically an HTTP probe against a gateway-hosted backend that answers `404` to the probe path.
+
 ## Create a subscription
 
 A subscription is the unit of model access and token quota. A user must be a subscriber of a subscription that contains a model before they can call that model.
@@ -67,6 +76,8 @@ A subscription is the unit of model access and token quota. A user must be a sub
 6. For each model, configure at least one token limit and time window.
 7. Optionally add more quota tiers for the same model.
 8. Click **Save**.
+
+A subscription is also where a budget, a request-rate limit, and a concurrency ceiling are attached. All of them are optional and independent of each other; see [MaaS Quotas and Rate Limits](quota_and_limits.mdx). To mark a subscription as a user's default for platform-login-token calls, label it `maas.alauda.io/default-subscription`.
 
 :::info
 Users can see a subscription in **My Subscriptions** only when they are included as subscribers. Add each user's username to **Subscribers** to grant access to that user. To make the subscription available to all authenticated users, add `*` as a subscriber. The `*` value is a wildcard, not a literal username; users still need a valid MaaS API key to call the models.
@@ -93,6 +104,25 @@ MaaS can optionally check model requests and responses with configured content g
 5. Save the settings.
 
 Disabling guardrails removes the data-plane integration. Guardrail settings that remain on subscriptions do not take effect while the global feature is disabled.
+
+### Built-in guardrails
+
+A guardrail configuration that you write yourself uses a guardrail model, which needs an endpoint and credentials. The bundled **built-in** configurations need neither: they are offline heuristic rule packs evaluated by the guardrails engine locally, so they are the cheapest way to get input checks running.
+
+Built-in configurations are templates, not active checks. On the **Guardrails** page they are listed with a **Built-in** tag and start as **Not attached**. Click **Add to configs** to load one for the tenant, and **Remove from configs** to stop loading it again; removing a template stops loading the configuration but keeps the template, and it is refused while a subscription still references it.
+
+A new installation starts with **no guardrail configuration at all**, so guardrails cannot be enabled for a model until you add at least one.
+
+The templates cover content categories (harmful violence, self-harm, child safety, illegal weapons), bias (gender, racial, religious, sexual orientation), prompt injection (jailbreak, data exfiltration, SQL, malicious code, system prompt), toxicity and abuse, denied advice topics (financial, legal, medical), input data loss prevention, secret and key patterns, and keyword blocking.
+
+- Built-in rules check the **input** by default. To check the output side, copy the configuration into a custom one, add `rails.output.flows: [maas check rules on output]`, and enable output checking on the subscription.
+- `builtin-sensitive-data` is the input data loss prevention pack: it detects payment card numbers, IBANs, and crypto addresses with Presidio and no model call. It needs the Presidio dependencies in the guardrails engine image.
+- `builtin-patterns` covers private keys, GitHub tokens, AWS access key IDs, and OpenAI-style keys by format; `builtin-keywords` is an empty template with a single test marker and is meant to be filled in by an administrator.
+- Built-in rules are heuristics, not semantic safety models. They cover parts of English and Chinese, do not provide complete language coverage, and are not a compliance certification. Rule-based topic and bias packs also block some legitimate discussion; read the description of each template before you attach it.
+
+:::info
+Guardrail configurations are not hot-reloaded. Changing or adding one restarts the guardrails engine, so attach the set you need before you route production traffic through it.
+:::
 
 ### Create a guardrail configuration
 
@@ -140,4 +170,27 @@ The report displays:
 Click **Export CSV** to export the filtered report. The export dialog lets you group data by subscription, user, API key, client model, upstream model, or legacy model, and group time by day or month.
 
 Usage data is intended for operational visibility, quota observation, and showback. It is not a billing settlement record.
+
+## Operational troubleshooting
+
+Use the following order when a MaaS request fails or a limit appears not to work:
+
+1. **Check the platform and Tenant state.** Confirm that the `AmlCluster`, the MaaS `Tenant`, the Gateway, Authorino, and the rate-limit backend are Ready before changing a subscription.
+2. **Check access first.** A missing, expired, or revoked API key returns `401`; a caller who is not a member of the subscription or whose subscription is not ready returns `403`. Confirm the key's subscription, subscribers, and model client name.
+3. **Check the published model.** Inspect the `MaaSModelRef` phase, backend readiness, priority/weight, and `status.upstreamHealth`. A backend that is ejected or not Ready will not serve traffic even if the subscription is valid.
+4. **Check the limit's condition.** For token and request limits, inspect the subscription's `RateLimitsAccepted`, `RateLimitsInRange`, and `tokenRateLimitStatuses` conditions. For concurrency, inspect the Tenant's `ConcurrencyLimitsReady` condition. A rejected policy or missing Redis can leave a request served without the expected limit.
+5. **Check Redis and failure mode.** The gateway rate-limit service and the concurrency limiter use Redis. If Redis or the rate-limit service is unavailable, `gateway.rateLimit.failureMode=Allow` serves requests without the affected limit; `Deny` returns `500`. This is different from an exhausted quota, which returns `429`, or an allocation rejection, which returns `403`.
+6. **Check the guardrail path.** Guardrails must be enabled on the Tenant, the selected built-in or custom configuration must be added to the Tenant, and the subscription model must reference it. A configuration change restarts the engine; check the Guardrails page and the engine/shim Pods before testing a request.
+
+Useful inspection commands:
+
+```bash
+kubectl -n <maas-namespace> get tenant,maassubscription,maasmodelref
+kubectl -n <maas-namespace> describe tenant default-tenant
+kubectl -n <maas-namespace> describe maassubscription <subscription-name>
+kubectl -n <maas-namespace> describe maasmodelref <model-name>
+kubectl -n <maas-namespace> get pods,svc
+```
+
+Do not fix a failed limit by deleting generated `BackendTrafficPolicy`, `SecurityPolicy`, `HTTPRoute`, ConfigMap, or Deployment resources. The MaaS controllers recreate them and may erase the evidence needed to diagnose the problem; inspect the owning CR and its conditions instead.
 

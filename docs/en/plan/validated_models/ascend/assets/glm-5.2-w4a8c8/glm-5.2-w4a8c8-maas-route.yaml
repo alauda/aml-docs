@@ -11,7 +11,7 @@
 # a hash suffix: kubectl -n envoy-gateway-system get svc | grep kserve-ingress-gateway), and
 # replace the namespace `demo` in both maas.alauda.io/endpoint and spec.schema.prefix.
 # After applying: add aml-maas/glm52-pd to a MaaS subscription, or no API key can reach it.
-apiVersion: aigateway.envoyproxy.io/v1alpha1
+apiVersion: aigateway.envoyproxy.io/v1beta1
 kind: AIServiceBackend
 metadata:
   name: glm52-pd

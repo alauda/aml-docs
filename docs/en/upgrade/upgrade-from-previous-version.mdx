@@ -5,9 +5,21 @@ weight: 10
 # Upgrade Support
 
 :::warning
-**Alauda AI Platform 2.9.0 Fast does not support upgrades from any previous release, including 2.8.** Deploy 2.9.0 Fast as a new installation; do not apply upgrade or migration procedures from earlier releases to an existing environment.
+**Alauda AI Platform 2.10.0 Fast does not support upgrades from any previous release, including 2.9.** Deploy 2.10.0 as a new installation; do not apply upgrade or migration procedures from earlier releases to an existing environment.
 :::
 
-For a new deployment, follow [Install Alauda AI Platform](../installation/ai-cluster.mdx) and check the [supported configurations](../plan/supported_configurations.md).
+## Release type and support period
 
-For the historical 2.3-to-2.8 upgrade procedure, consult the Alauda AI Platform 2.8 documentation. That procedure does not apply to 2.9.0 Fast.
+Alauda AI Platform 2.10.0 is a **Fast release**, which is a feature preview release rather than a long-term maintained release. Minor releases ship roughly once per month, and a Fast release is maintained only until the next release ships. For 2.10.0 the next release is planned as **v2.11.0**, so the expected support period is about one to two months; once v2.11.0 is published, 2.10.0 reaches end of support.
+
+Deployment requirements, functional scope, compatibility scope, and security requirements are unchanged for a Fast release. Upgrading is the only area this release type drops: no upgrade path is promised, tested, or documented. For the full statement, see [Alauda AI Platform 2.10.0 release notes](../overview/release_notes.mdx).
+
+## What to do instead
+
+- For a new deployment, follow [Install Alauda AI Platform](../installation/ai-cluster.mdx) and check the [supported configurations](../plan/supported_configurations.md).
+- If you run an earlier release and need the capabilities delivered in 2.10.0, plan a new installation of 2.10.0. Moving workloads and data to that new installation is your own out-of-band exercise; this release provides neither tooling nor a supported procedure for it.
+- Keep an existing environment on its current release until a release that supports upgrades becomes available.
+
+## Historical upgrade procedures
+
+The 2.3-to-2.8 upgrade procedure described in the Alauda AI Platform 2.8 documentation does not apply to 2.10.0 Fast. Upgrade procedures from earlier documentation do not apply to this release either.

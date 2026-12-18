@@ -12,9 +12,12 @@ Supported operators:
 - `kfbase-operator`: Kubeflow base components, including authentication and authorization, the central dashboard, Notebooks, PVC Viewer, TensorBoards, Volumes, Model Registry UI, KServe Endpoints UI, and the Model Catalog API service. Owns the `KubeflowBase` CR. Architecture: `amd64`, `arm64`.
 - `kfp-operator`: Kubeflow Pipelines (KFP runtime 2.16.0). Owns the `KubeflowPipelines` CR. **Architecture: `amd64` only** (Kubeflow Pipelines is x86_64-only per Alauda AI v2.3 supported configurations).
 - `kubeflow-trainer-operator`: Kubeflow Trainer v2 (controller-manager 2.1.0 + JobSet 0.10.1). Owns the `KubeflowTrainer` CR. Architecture: `amd64`, `arm64`. Replaces the deprecated `kftraining` plugin.
-- `model-registry-operator`: Kubeflow Model Registry Operator (unchanged form factor).
 
 > **Note:** The `kftraining` Cluster Plugin (Kubeflow Training Operator v1) was deprecated in earlier versions and has been retired in v26.3.0. Use `kubeflow-trainer-operator` (Trainer v2) instead.
+
+:::info
+**Model Registry is not part of the Kubeflow installation.** Alauda AI Platform installs its operator together with the platform and an administrator creates registries in the console, in the platform-managed `aml-model-registries` namespace; the registry database is a CloudNativePG `Cluster`. Do not install a Model Registry operator or create a `ModelRegistry` instance from OperatorHub as part of the Kubeflow setup. See [Use Alauda AI Platform Model Registry](../../../deploy/model_management/model_registry.mdx).
+:::
 
 ## Environment Preparation
 
@@ -144,7 +147,6 @@ Download the operator bundle packages for the following operators, then upload t
 - `kfbase-operator`: Kubeflow base functionality (owns `KubeflowBase` CR).
 - `kfp-operator`: Kubeflow Pipelines (owns `KubeflowPipelines` CR). amd64-only.
 - `kubeflow-trainer-operator`: Kubeflow Trainer v2 (owns `KubeflowTrainer` CR). Replaces the deprecated `kftraining`.
-- `model-registry-operator`: Kubeflow Model Registry Operator.
 
 ## Deployment Steps
 
@@ -356,30 +358,7 @@ In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfp-operator
 >
 > **Note:** Pipeline-related features become available in the Kubeflow UI only after `KubeflowPipelines` is reconciled.
 
-### 5. Deploy Kubeflow Model Registry
-
-In **Administrator** > **MarketPlace** > **OperatorHub**, find **Model Registry Operator** and click **Install**.
-
-After the operator is installed, open the **All Instances** tab and create a `ModelRegistry` instance in the user's namespace.
-
-> **Note:** Create the instance in a namespace that is already bound to a Kubeflow `Profile`. Otherwise the Model Registry UI is not displayed.
-
-When creating the instance, configure the following fields as needed:
-
-- **Name**: Name of the Model Registry instance.
-- **Namespace**: Namespace where the instance will run. This must be a namespace that is already bound to a Kubeflow `Profile`.
-- **MySQL Storage Class**: Storage class used for Model Registry metadata, for example `standard`.
-- **MySQL Storage Size**: Storage size for the metadata database. The default is `10Gi`.
-- **DisplayName**: Display name of the Model Registry instance.
-- **Description**: Short description of the instance.
-
-> **Note:** After the instance starts, refresh the **Model Registry** entry in the Kubeflow left navigation to see the new instance. Before the first instance is created, the Model Registry page is empty.
->
-> **Note:** The Model Registry instance restricts network requests from other namespaces. To allow additional namespaces, edit `authorizationpolicy` for the instance, for example `kubectl -n <your-namespace> edit authorizationpolicy <model-registry-name>`, and update the policy according to the Istio documentation.
->
-> **Note:** You can deploy multiple Model Registry instances in different namespaces. Each instance is independent.
-
-### 6. Deploy `kubeflow-trainer-operator` (Kubeflow Trainer v2)
+### 5. Deploy `kubeflow-trainer-operator` (Kubeflow Trainer v2)
 
 > **Note:** If the deprecated `kftraining` Cluster Plugin is still installed (from a pre-v26.3.0 cluster), uninstall it before installing `kubeflow-trainer-operator`.
 >
