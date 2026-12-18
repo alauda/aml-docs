@@ -11,12 +11,12 @@ i18n:
 
 Alauda AI Platform Data Connect Hub (DCH) is the Alauda distribution of Data Connect Hub. It provides REST and Arrow Flight APIs for reading data from supported PostgreSQL, S3-compatible, URI, Milvus, Elasticsearch, and Neo4j sources. It is a standalone optional OperatorHub component.
 
-The v3.6.0 release is backend-only and supports `linux/amd64` clusters. It does not install a DCH dashboard, add an AML menu, modify the Connections UI, or install an AML BFF extension.
+The v3.6.0 release is backend-only and supports `linux/amd64` and `linux/arm64` clusters. It does not install a DCH dashboard, add an AML menu, modify the Connections UI, or install an AML BFF extension.
 
 ## Prerequisites
 
 - Alauda AI Platform and OLM are installed on an ACP cluster.
-- The target ACP cluster runs on `linux/amd64` and has cert-manager and Prometheus Operator.
+- The target ACP cluster runs on `linux/amd64` or `linux/arm64` and has cert-manager and Prometheus Operator.
 - PostgreSQL is provisioned externally. The operator does not create or manage PostgreSQL.
 - The PostgreSQL application user has the permissions needed by the DCH schema migrations.
 - The `cpaas-ca` ClusterIssuer is available, or the installation is adjusted to use the issuer approved for the cluster.
