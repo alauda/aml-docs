@@ -1,0 +1,31 @@
+---
+weight: 25
+---
+
+# Use node labels
+
+List nodes and the kernel version reported by NFD:
+
+```bash
+kubectl get nodes -L feature.node.kubernetes.io/kernel-version.full
+```
+
+To run a workload only on nodes with a specific kernel version, copy a value
+from the output and check which nodes match:
+
+```bash
+kubectl get nodes -l 'feature.node.kubernetes.io/kernel-version.full=<observed-value>'
+```
+
+Replace `<observed-value>` with the same value in the Pod specification.
+For a Deployment, set this under `spec.template.spec`:
+
+```yaml
+nodeSelector:
+  feature.node.kubernetes.io/kernel-version.full: "<observed-value>"
+```
+
+Check `kubectl get pods -o wide` in the workload namespace to verify placement.
+An exact match can stop new Pods from scheduling after a kernel upgrade. Review
+the selector before updating nodes. A selector controls placement only; it does
+not allocate a GPU or NPU.
