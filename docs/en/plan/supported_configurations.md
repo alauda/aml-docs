@@ -25,7 +25,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Alauda Build of LeaderWorkerSet              | Operator       | v0.9.0-1                           | v0.9.0-1                         |
 | Alauda Build of JobSet                       | Operator       | v0.12.0                            | v0.12.0                          |
 | Volcano                                      | Cluster Plugin | v1.12.4                            | v1.15.0                          |
-| MLFlow Operator                              | Operator       | v3.13.0                            | v3.13.0                          |
+| MLFlow Operator                              | Operator       | v3.18.1                            | v3.18.1                          |
 | Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
@@ -70,7 +70,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Alauda Build of LeaderWorkerSet              | Operator       | v0.9.0-1                           | v0.9.0-1                         |
 | Alauda Build of JobSet                       | Operator       | v0.12.0                            | v0.12.0                          |
 | Volcano                                      | Cluster Plugin | v1.15.0                            | v1.15.0                          |
-| MLFlow Operator                              | Operator       | v3.13.0                            | v3.13.0                          |
+| MLFlow Operator                              | Operator       | v3.18.1                            | v3.18.1                          |
 | Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
