@@ -22,7 +22,7 @@ The client always goes through the OAuth proxy — never connect to the MLflow c
 
 ## Prerequisites
 
-- `mlflow` **3.13.0** (`pip install "mlflow==3.13.0"`), the client version validated for this release. Workspace selection (`mlflow.set_workspace`) is available in this release. The Python token helper also uses `requests` and `cryptography`.
+- `mlflow` **3.18.1** (`pip install "mlflow==3.18.1"`), the client version validated for this release. Workspace selection (`mlflow.set_workspace`) is available in this release. The Python token helper also uses `requests` and `cryptography`.
 - A platform **username and password** that can access the target workspace (see [MLflow Workspaces and Access Control](../../administer/multi_tenant/mlflow_workspaces.mdx)). This is an ordinary platform login — **not** a Kubernetes ServiceAccount — and a normal user account works. For shared or automated use (pipelines, headless jobs), prefer a **dedicated, non-personal account** over an individual's login, since the credentials/token are stored in a `Secret` and every run is recorded under whoever you authenticate as.
 - The platform's **OAuth client id and secret** — the client the MLflow proxy uses (from your administrator). On Alauda this is the platform auth client, e.g. `alauda-auth`; its secret lives in a Kubernetes `Secret` (e.g. `cpaas-oidc-secret`).
 

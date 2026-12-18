@@ -38,7 +38,7 @@ from kfp import dsl, compiler
 from kfp import kubernetes
 
 
-@dsl.component(base_image="python:3.11-slim", packages_to_install=["mlflow==3.13.0"])
+@dsl.component(base_image="python:3.11-slim", packages_to_install=["mlflow==3.18.1"])
 def train_model(
     workspace: str,
     model_name: str,

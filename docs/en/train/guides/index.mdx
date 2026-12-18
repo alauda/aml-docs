@@ -47,7 +47,7 @@ Skip this step to run the Iris notebook without logging. If a recipe requires ML
    export MLFLOW_TRACKING_TOKEN
    ```
 
-3. For Iris, use a Workbench with a workspace-aware MLflow Python client (for example, `mlflow` 3.13.0). Run `export IRIS_LOG_TO_MLFLOW=1`, then rerun the `jupyter nbconvert` command above. The notebook logs `test_accuracy` and prints the run ID. In **Alauda AI Platform > Tools > MLflow**, select your workspace and experiment to view the run.
+3. For Iris, use a Workbench with a workspace-aware MLflow Python client (for example, `mlflow` 3.18.1). Run `export IRIS_LOG_TO_MLFLOW=1`, then rerun the `jupyter nbconvert` command above. The notebook logs `test_accuracy` and prints the run ID. In **Alauda AI Platform > Tools > MLflow**, select your workspace and experiment to view the run.
 
 Do not save the token in the notebook or repository. Terminal exports are inherited by `nbconvert` and its kernel, not by kernels launched from the JupyterLab UI or by training pods. For a cluster recipe, follow its instructions to configure the tracking URL, workspace, and experiment in the job manifest and inject the token from a Kubernetes Secret. For example, the [KubeRay MLflow recipe](./kuberay-training-with-mlflow.mdx) uses `ID_TOKEN` in its credentials cell to create the Secret. If you launch that notebook from this terminal, set `export ID_TOKEN="$MLFLOW_TRACKING_TOKEN"` before running it.
 
