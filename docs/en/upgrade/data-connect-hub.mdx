@@ -23,9 +23,11 @@ This document describes the backend-only ACP integration in the v3.6.0 release. 
 
 Upgrade the OperatorBundle through ACP OperatorHub. Keep `DataConnectService/default` in place. The controllers recreate or update their owned workloads and preserve the external database, original project Secrets, and mirror references.
 
-For production upgrades, use manual InstallPlan approval:
+For production upgrades, ensure the Subscription uses manual approval before the upgrade creates an InstallPlan:
 
 ```bash
+kubectl -n data-connect-hub-system get subscription data-connect-hub-operator \
+  -o jsonpath='{.spec.installPlanApproval}'
 kubectl -n data-connect-hub-system patch subscription data-connect-hub-operator \
   --type merge -p '{"spec":{"installPlanApproval":"Manual"}}'
 kubectl -n data-connect-hub-system get installplan
@@ -34,7 +36,7 @@ kubectl -n data-connect-hub-system patch installplan <installplan-name> \
   --type merge -p '{"spec":{"approved":true}}'
 ```
 
-If the subscription uses `installPlanApproval: Automatic`, OLM approves the InstallPlan without the last command.
+If the Subscription uses `installPlanApproval: Automatic` (the OLM default when unset), OLM approves the InstallPlan without the last command. The CSV cannot set a default approval policy; new Subscriptions must be created with `installPlanApproval: Manual` in the Subscription manifest or through the ACP OperatorHub install flow.
 
 Verify:
 
