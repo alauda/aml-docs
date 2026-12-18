@@ -28,25 +28,45 @@ upgrading. New Pods that require a removed label may stay Pending. If you
 customized the worker configuration, remove settings for the `ub` source.
 Do not use a Kunpeng CPU label to select Ascend NPU nodes.
 
+Inspect `spec.image.tag` in `nfd-before-upgrade.yaml` and confirm that the
+target image is available before approving the upgrade.
+
+Even if no nodes matched the previous check, look for custom rules that use
+`ub.device`. This feature is also removed in v0.20.1-2. Labels created by
+these rules can have names that do not contain `ub-`.
+
+```bash
+kubectl get nodefeaturerules.nfd.k8s-sigs.io -o yaml | grep -n -C 5 'ub\.device'
+```
+
+For each match, review the full rule and identify the labels it creates.
+Update the rule and dependent workloads before upgrading. If the command
+fails because of permissions, ask a cluster administrator to check the rules.
+
 ### Upgrade and verify
 
 1. Upload `nfd-operator` v0.20.1-2. In **Administrator > Marketplace > OperatorHub**,
    upgrade the existing subscription. Wait for `nfd-operator.v0.20.1-2` to reach **Succeeded**.
-2. Check whether the existing resource pins the NFD image:
+2. Inspect `spec.image.tag` in the full resource so you can distinguish an
+   absent field from an explicit empty string:
 
    ```bash
-   kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery \
-     -o jsonpath='{.spec.image.tag}{"\n"}'
+   kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery -o yaml
    ```
 
-   If the field is empty, leave it unset. If it pins the old version and you
-   intend to move to the new package image, update the tag after confirming
-   the image is available in your registry:
+   If `tag` is absent, leave it unset. If it is `""` or pins an older image,
+   verify that the packaged image is available in your registry. To use the
+   Operator's default image, remove the override with the command below.
+   Do not set `tag` to `""`; that can select `v0.20.1` instead of `v0.20.1-2`.
 
    ```bash
    kubectl -n node-feature-discovery patch nodefeaturediscoveries.aml.dev node-feature-discovery \
-     --type merge -p '{"spec":{"image":{"tag":"v0.20.1-2"}}}'
+     --type merge -p '{"spec":{"image":{"tag":null}}}'
    ```
+
+   If your deployment requires a pinned image, set `spec.image.tag` to
+   `v0.20.1-2` instead of removing it. Keep any intentional custom image
+   override until you have confirmed the replacement with its owner.
 
 3. [Verify the installation](./install#verify-the-installation). Confirm that the
    worker Pods use the new image and check the UB label again after discovery

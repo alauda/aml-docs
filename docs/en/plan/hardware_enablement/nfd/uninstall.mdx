@@ -8,7 +8,16 @@ Before removing NFD, review accelerator operators and workloads that rely on
 its labels. Move or update dependent workloads first. New Pods might not
 schedule when required labels disappear.
 
-1. Run `kubectl get nodefeaturediscoveries.aml.dev -A` and identify the instance.
+:::warning Multiple instances
+Run `kubectl get nodefeaturediscoveries.aml.dev -A` before deleting anything.
+If multiple instances exist, stop and confirm which node labels and extended
+resources each manages. Different namespaces alone do not isolate cleanup.
+When instances share the same `spec.master.instance` value, including the
+default, deleting one can remove labels and resources used by another.
+Review `spec.postDeleteCleanup` with the cluster administrator before proceeding.
+:::
+
+1. Identify the instance to remove.
    Substitute its namespace and name in the commands below. Save its configuration
    and delete only that instance while the Operator is still running:
 
