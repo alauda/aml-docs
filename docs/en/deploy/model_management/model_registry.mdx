@@ -17,7 +17,7 @@ Starting with Alauda AI Platform 2.10, a Model Registry instance keeps its metad
 - The database image, storage size, and storage class are properties of the `Cluster`, so CloudNativePG decides them rather than values carried inside the Model Registry chart. Values aimed at the old built-in database, such as a PostgreSQL image or a named PVC, are no longer honoured.
 - Storage, backup, and failover follow CloudNativePG semantics: a backup schedule configured on the `Cluster` protects the registry metadata, and a failover is a database failover rather than a pod restart.
 
-Alauda AI Platform 2.10 is a Fast release and does not support upgrades from previous releases; see [Upgrade Support](../upgrade/upgrade-from-previous-version.mdx). Back up the registry metadata before you move it anywhere.
+Alauda AI Platform 2.10 is a Fast release and does not support upgrades from previous releases; see [Upgrade Support](../../upgrade/upgrade-from-previous-version.mdx). Back up the registry metadata before you move it anywhere.
 
 ## Who creates the registry
 
@@ -27,7 +27,7 @@ Installing Alauda AI Platform installs the Model Registry operator and creates t
 2. Select **Create Model Registry**, and enter a name, an optional display name, a storage class, an access mode, and the metadata storage size.
 3. Select **Create**. The list shows the registry as deploying until its database and server are ready.
 
-The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](../deploy/model_management/model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
+The row action menu also provides **Manage permissions**, **Edit**, and **Delete**. Access is granted per user, group, or namespace, so grant the namespaces whose users should register models before you announce the registry. See [Model repository](./model_repository.mdx) for the full administrator procedure and for the user-side registration flow.
 
 ## Operate the registry database
 
