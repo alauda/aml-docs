@@ -4,6 +4,58 @@ weight: 30
 
 # Upgrade Node Feature Discovery
 
+## Upgrade from v0.20.1-1 to v0.20.1-2
+
+This procedure is for the `nfd-operator` Operator Bundle, not the older
+[Cluster Plugin](./install#migration-from-the-old-cluster-plugin).
+
+### Before the upgrade
+
+Find the existing resource. The examples use `node-feature-discovery` for both
+its name and namespace. Substitute your actual values, including `nfd` if
+that is the name of your existing instance.
+
+```bash
+kubectl get nodefeaturediscoveries.aml.dev -A
+kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery \
+  -o yaml > nfd-before-upgrade.yaml
+kubectl get nodes -l feature.node.kubernetes.io/ub-0002_cc08_a001.present=true
+```
+
+Review node selectors, affinity rules and discovery rules that use
+`feature.node.kubernetes.io/ub-*` labels. Replace those dependencies before
+upgrading. New Pods that require a removed label may stay Pending. If you
+customized the worker configuration, remove settings for the `ub` source.
+Do not use a Kunpeng CPU label to select Ascend NPU nodes.
+
+### Upgrade and verify
+
+1. Upload `nfd-operator` v0.20.1-2. In **Administrator > Marketplace > OperatorHub**,
+   upgrade the existing subscription. Wait for `nfd-operator.v0.20.1-2` to reach **Succeeded**.
+2. Check whether the existing resource pins the NFD image:
+
+   ```bash
+   kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery \
+     -o jsonpath='{.spec.image.tag}{"\n"}'
+   ```
+
+   If the field is empty, leave it unset. If it pins the old version and you
+   intend to move to the new package image, update the tag after confirming
+   the image is available in your registry:
+
+   ```bash
+   kubectl -n node-feature-discovery patch nodefeaturediscoveries.aml.dev node-feature-discovery \
+     --type merge -p '{"spec":{"image":{"tag":"v0.20.1-2"}}}'
+   ```
+
+3. [Verify the installation](./install#verify-the-installation). Confirm that the
+   worker Pods use the new image and check the UB label again after discovery
+   runs. If a label remains, follow [Troubleshooting](./troubleshooting).
+
+## Earlier upgrade to v0.20.1-1
+
+The following example uses the existing resource named `nfd`.
+
 The supported upgrade path is from `nfd-operator.v0.20.1-alauda.2` to
 `nfd-operator.v0.20.1-1` through OperatorHub. The existing
 `NodeFeatureDiscovery` CR is preserved.

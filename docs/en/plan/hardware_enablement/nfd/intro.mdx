@@ -4,9 +4,9 @@ weight: 10
 
 # Introduction
 
-**Alauda Build of Node Feature Discovery (NFD)** discovers hardware features
+**Alauda AI Infrastructure Node Feature Discovery (NFD)** discovers hardware features
 and system configuration on Kubernetes nodes and publishes them as node labels
-and `NodeFeature` resources. The `v0.20.1-1` release is delivered as the
+and `NodeFeature` resources. The `v0.20.1-2` release is delivered as the
 `nfd-operator` Operator Bundle.
 
 NFD provides labels that workloads and platform components can use to select
@@ -19,8 +19,12 @@ NFD discovers and labels node capabilities. It does not install hardware
 drivers, expose GPU or NPU resources, or replace a vendor device plugin or
 accelerator operator. Install and manage those components separately.
 
-For installation and upgrade procedures, see [Install](./install) and
-[Upgrade](./upgrade).
+For Ascend systems, a CPU feature is not evidence that a node has an NPU.
+Use NPU Management to verify the chip model and available NPU resources.
+
+Start with [Install](./install) or [Upgrade](./upgrade), then
+[use node labels](./usage) to select nodes. See [Troubleshooting](./troubleshooting)
+if labels are missing or unexpected. Before removing NFD, review [Uninstall](./uninstall).
 
 ## Feature labels
 

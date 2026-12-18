@@ -1,0 +1,28 @@
+---
+weight: 80
+---
+
+# Uninstall Node Feature Discovery
+
+Before removing NFD, review accelerator operators and workloads that rely on
+its labels. Move or update dependent workloads first. New Pods might not
+schedule when required labels disappear.
+
+1. Run `kubectl get nodefeaturediscoveries.aml.dev -A` and identify the instance.
+   Substitute its namespace and name in the commands below. Save its configuration
+   and delete only that instance while the Operator is still running:
+
+   ```bash
+   kubectl -n node-feature-discovery get nodefeaturediscoveries.aml.dev node-feature-discovery \
+     -o yaml > nfd-before-uninstall.yaml
+   kubectl -n node-feature-discovery delete nodefeaturediscoveries.aml.dev node-feature-discovery
+   ```
+
+2. Run `kubectl -n node-feature-discovery get deployment,daemonset,pods`.
+   Wait for the instance's master, workers and garbage collector to be removed.
+   If cleanup stalls, check the Operator logs before proceeding.
+3. If no other instance depends on the Operator, uninstall `nfd-operator` in
+   **Administrator > Marketplace > OperatorHub**. Do not delete shared namespaces
+   or cluster-wide resource definitions as part of routine removal.
+4. Check node labels and the scheduling status of dependent workloads. If a
+   label remains, identify its owner before changing it.
