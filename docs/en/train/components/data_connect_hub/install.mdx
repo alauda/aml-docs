@@ -28,16 +28,9 @@ The recommended method is to complete the installation from the ACP web console.
 
 ### 1. Prepare a PostgreSQL service using the Alauda Data Services web console
 
-1. In the ACP web console, switch to the **Administrator** view and open **Data Services**.
-2. Select the **PostgreSQL** service and create a PostgreSQL instance (for example, `dch-pg`). Choose a namespace reachable by the DCH operator and, for production, configure the required storage and high-availability settings. Wait until the PostgreSQL instance is ready.
-3. In the PostgreSQL instance details or connection information, create or record the following values:
-   - a database for DCH, for example `dch`;
-   - an application user and password with the permissions required for DCH schema migrations;
-   - the read-write service address and port, for example `dch-pg-rw.data-connect-hub-system.svc:5432`;
-   - the PostgreSQL server CA certificate in PEM format, used for TLS verification.
-4. Keep the password and private connection details outside Git. DCH connects with `sslmode=verify-full`, so the CA certificate must correspond to the PostgreSQL service endpoint.
+Prepare a PostgreSQL (CNPG) service in the Alauda Data Services web console. For how to create and start the PostgreSQL (CNPG) service, follow the steps in the [Alauda CNPG quickstart](https://docs.alauda.io/cnpg/1.30/functions/quickstart.html).
 
-The operator does not create, delete, or manage the PostgreSQL service or its database. An existing compatible PostgreSQL service managed by Alauda Data Services can also be used.
+Record the PostgreSQL read-write service address and port, database name, application user and password, and server CA certificate for the configuration Secret in the next step. DCH connects with `sslmode=verify-full`. The operator does not create, delete, or manage the PostgreSQL service or its database.
 
 ### 2. Create the configuration Secret
 
