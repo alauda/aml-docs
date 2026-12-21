@@ -65,20 +65,20 @@ spec:
     dataset:
       env:
         - name: DATASET_URL
-          value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amldatasets/identity-alauda"
+          value: "https://git.example.com/mlops-demo-ai-test/amldatasets/identity-alauda"
     model:
       env:
         - name: BASE_MODEL_URL
-          value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
+          value: "https://git.example.com/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
   trainer:
     # Step 6: set numNodes to fit the parallism requirement of your training job.
     numNodes: 1
     env:
     # Step 7: set environments accordingly.
     - name: BASE_MODEL_URL
-      value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
+      value: "https://git.example.com/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
     - name: DATASET_URL
-      value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amldatasets/identity-alauda"
+      value: "https://git.example.com/mlops-demo-ai-test/amldatasets/identity-alauda"
     - name: HF_HOME
       value: /mnt/workspace/hf_cache
     - name: DO_MERGE
@@ -90,7 +90,7 @@ spec:
     - name: MODEL_OUTPUT_DIR
       value: /mnt/workspace/output_models_merged
     - name: OUTPUT_MODEL_URL
-      value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/wy-sft-output"
+      value: "https://git.example.com/mlops-demo-ai-test/amlmodels/wy-sft-output"
     resourcesPerNode:
       limits:
         cpu: "4"

@@ -148,7 +148,7 @@ The script executes synchronization by reading environment variables, providing 
 
 | Environment Variable | Description                                                           | Example Value            |
 |:---------------------|:----------------------------------------------------------------------|:-------------------------|
-| `TARGET_REGISTRY`    | Address of the target private image registry                          | `build-harbor.alauda.cn` |
+| `TARGET_REGISTRY`    | Address of the target private image registry                          | `registry.example.com` |
 | `TARGET_PROJECT`     | Specific project/namespace in the target registry to store the images | `mlops/workbench-images` |
 | `TARGET_USER`        | Username for logging into the target registry                         | `admin`                  |
 | `TARGET_PASSWORD`    | Password for logging into the target registry                         | `YourSecretPassword`     |
@@ -169,7 +169,7 @@ If you only need to synchronize the images defined within the script to your pri
 
 ```bash
 # 1. Export environment variables for the target registry
-export TARGET_REGISTRY="build-harbor.alauda.cn"
+export TARGET_REGISTRY="registry.example.com"
 export TARGET_PROJECT="mlops/workbench-images"
 export TARGET_USER="admin"
 export TARGET_PASSWORD="YourHarborPassword"
@@ -186,7 +186,7 @@ chmod +x ./sync-from-dockerhub.sh
 You can declare environment variables and run the script on the same line. This approach avoids polluting the current Shell environment variables:
 
 ```bash
-TARGET_REGISTRY="build-harbor.alauda.cn" \
+TARGET_REGISTRY="registry.example.com" \
 TARGET_PROJECT="mlops/workbench-images" \
 TARGET_USER="admin" \
 TARGET_PASSWORD="YourHarborPassword" \
@@ -198,7 +198,7 @@ TARGET_PASSWORD="YourHarborPassword" \
 When pulling images frequently from the same machine, DockerHub might reject your requests. In this case, include your DockerHub credentials:
 
 ```bash
-export TARGET_REGISTRY="build-harbor.alauda.cn"
+export TARGET_REGISTRY="registry.example.com"
 export TARGET_PROJECT="mlops/workbench-images"
 export TARGET_USER="admin"
 export TARGET_PASSWORD="YourHarborPassword"
@@ -245,7 +245,7 @@ After the image is available in your registry, you also need to **add the corres
         ]
       },
       "spec": {
-        "image": "build-harbor.alauda.cn/mlops/workbench-images/odh-workbench-jupyter-pytorch-llmcompressor-cuda-py312-ubi9:3.4_ea1-v1.41",
+        "image": "registry.example.com/mlops/workbench-images/odh-workbench-jupyter-pytorch-llmcompressor-cuda-py312-ubi9:3.4_ea1-v1.41",
         "imagePullPolicy": "IfNotPresent",
         "ports": [
           {

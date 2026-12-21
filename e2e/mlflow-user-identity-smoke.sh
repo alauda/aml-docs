@@ -17,8 +17,8 @@
 # No ROPC/password grant, no ServiceAccount, no direct container-port access.
 #
 # Required env:
-#   PLATFORM_ADDRESS   e.g. https://192.168.142.163
-#   CLUSTER            e.g. g1-c1-x86
+#   PLATFORM_ADDRESS   e.g. https://<platform-address>
+#   CLUSTER            e.g. my-cluster
 #   MLFLOW_USERNAME    platform username (ideally a dedicated service account)
 #   MLFLOW_PASSWORD    that user's password
 # Optional env:
@@ -27,8 +27,8 @@
 #   MLFLOW_WORKSPACE   target workspace namespace (default: mlops-demo-e2e)
 set -euo pipefail
 
-: "${PLATFORM_ADDRESS:?set PLATFORM_ADDRESS, e.g. https://192.168.142.163}"
-: "${CLUSTER:?set CLUSTER, e.g. g1-c1-x86}"
+: "${PLATFORM_ADDRESS:?set PLATFORM_ADDRESS, e.g. https://<platform-address>}"
+: "${CLUSTER:?set CLUSTER, e.g. my-cluster}"
 : "${MLFLOW_USERNAME:?set MLFLOW_USERNAME}"
 : "${MLFLOW_PASSWORD:?set MLFLOW_PASSWORD}"
 DEX_CLIENT_ID="${DEX_CLIENT_ID:-alauda-auth}"

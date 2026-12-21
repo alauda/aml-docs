@@ -115,27 +115,27 @@ yaml_image_pull_secrets() {
   printf '%*s- name: %s\n' "$((indent + 2))" '' "${secret}"
 }
 
-# Ensure a build-harbor.alauda.cn pull secret exists in the given namespace and
-# echo its name (for use as imagePullSecrets). docker.io is egress-blocked on the
-# GPU cluster nodes, so the traininghub/llamafactory runtimes must be pulled from
-# build-harbor, which is private and needs dockerconfigjson creds.
+# Ensure a pull secret for the configured private registry exists in the given
+# namespace and echo its name (for use as imagePullSecrets). Set HARBOR_SERVER to
+# the registry host; private registries need dockerconfigjson credentials.
 #
 # Resolution order (echoes the secret NAME on stdout; diagnostics go to stderr):
 #   1. If a secret named ${HARBOR_PULL_SECRET:-harbor-mlops-regcred} already exists
 #      in the namespace, reuse it (the orchestrator/cluster usually pre-seeds it).
-#   2. Else, if $ACP_HARBOR_USER and $ACP_HARBOR_PASS are set, create it.
+#   2. Else, if $HARBOR_SERVER, $ACP_HARBOR_USER and $ACP_HARBOR_PASS are set,
+#      create it.
 #   3. Else, echo nothing (caller falls through to no pull secret) and warn — the
 #      orchestrator must pre-create it; the Pod will ImagePullBackOff otherwise.
 ensure_pull_secret() {
   local ns="$1"
   local name="${HARBOR_PULL_SECRET:-harbor-mlops-regcred}"
-  local server="${HARBOR_SERVER:-build-harbor.alauda.cn}"
+  local server="${HARBOR_SERVER:-}"
   if gpu_kc -n "${ns}" get secret "${name}" >/dev/null 2>&1; then
     log "ensure_pull_secret: reusing existing secret ${name} in ns ${ns}" >&2
     printf '%s' "${name}"
     return 0
   fi
-  if [ -n "${ACP_HARBOR_USER:-}" ] && [ -n "${ACP_HARBOR_PASS:-}" ]; then
+  if [ -n "${server}" ] && [ -n "${ACP_HARBOR_USER:-}" ] && [ -n "${ACP_HARBOR_PASS:-}" ]; then
     if gpu_kc -n "${ns}" create secret docker-registry "${name}" \
         --docker-server="${server}" \
         --docker-username="${ACP_HARBOR_USER}" \
