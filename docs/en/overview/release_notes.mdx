@@ -46,10 +46,10 @@ The following defects are known in Alauda AI Platform 2.10.0. They are scheduled
 
 | Issue | Component | Impact | Workaround |
 | --- | --- | --- | --- |
-| [ECO-2154](https://jira.alauda.cn/browse/ECO-2154) | KServe | Cross-node data parallel (DP) inference of an `LLMInferenceService` fails; the member container reports `RunContainerError`. Single-node inference is not affected. | Do not deploy cross-node DP inference; use single-node inference. |
-| [ECO-2153](https://jira.alauda.cn/browse/ECO-2153) | KServe | Cross-node pipeline parallel (PP) inference of an `LLMInferenceService` fails; not all LWS members become Ready. | Do not deploy cross-node PP inference. |
-| [ECO-2045](https://jira.alauda.cn/browse/ECO-2045) | KServe | Enabling Router and Scheduler together makes the `InferencePool` creation be rejected, so the deployment fails. | Do not enable Router and Scheduler together. |
-| [ECO-2012](https://jira.alauda.cn/browse/ECO-2012) | KServe | `llmisvc-controller` restarts repeatedly and the conversion webhook refuses connections, so `LLMInferenceService` operations are unavailable. | Restart the controller to recover temporarily. |
-| [ECO-2124](https://jira.alauda.cn/browse/ECO-2124) | Envoy AI Gateway | If the gateway starts before the `InferencePool` CRD exists, all `HTTPRoute` resources report `BackendNotFound` and AI gateway routing does not work. | Install the `InferencePool` CRD (enable KServe) before enabling the AI gateway, or restart the gateway pods. |
-| [ECO-2043](https://jira.alauda.cn/browse/ECO-2043) | Envoy AI Gateway | Per-model `QuotaPolicy` rate limiting does not take effect, so requests that exceed the quota are not rejected. | Use caller-based quotas instead. |
-| [ECO-2011](https://jira.alauda.cn/browse/ECO-2011) | Envoy AI Gateway | Rate limiting by token and cached-token dimensions does not take effect, so requests that exceed the token budget are not rejected. | Use request-count (RPM) based rate limiting instead. |
+| ECO-2154 | KServe | Cross-node data parallel (DP) inference of an `LLMInferenceService` fails; the member container reports `RunContainerError`. Single-node inference is not affected. | Do not deploy cross-node DP inference; use single-node inference. |
+| ECO-2153 | KServe | Cross-node pipeline parallel (PP) inference of an `LLMInferenceService` fails; not all LWS members become Ready. | Do not deploy cross-node PP inference. |
+| ECO-2045 | KServe | Enabling Router and Scheduler together makes the `InferencePool` creation be rejected, so the deployment fails. | Do not enable Router and Scheduler together. |
+| ECO-2012 | KServe | `llmisvc-controller` restarts repeatedly and the conversion webhook refuses connections, so `LLMInferenceService` operations are unavailable. | Restart the controller to recover temporarily. |
+| ECO-2124 | Envoy AI Gateway | If the gateway starts before the `InferencePool` CRD exists, all `HTTPRoute` resources report `BackendNotFound` and AI gateway routing does not work. | Install the `InferencePool` CRD (enable KServe) before enabling the AI gateway, or restart the gateway pods. |
+| ECO-2043 | Envoy AI Gateway | Per-model `QuotaPolicy` rate limiting does not take effect, so requests that exceed the quota are not rejected. | Use caller-based quotas instead. |
+| ECO-2011 | Envoy AI Gateway | Rate limiting by token and cached-token dimensions does not take effect, so requests that exceed the token budget are not rejected. | Use request-count (RPM) based rate limiting instead. |
