@@ -3,14 +3,14 @@ weight: 20
 ---
 # Install Kubeflow Operators
 
-This page describes how to deploy Kubeflow-related operators in Alauda AI 2.3 and later.
+This page describes how to deploy Kubeflow-related operators in Alauda AI Platform 2.3 and later.
 
-Starting in **v26.3.0** (Alauda AI v2.3), Kubeflow ships as OLM Helm Operators rather than the earlier Cluster Plugin form factor. Installation is performed from the ACP **OperatorHub** instead of **Cluster Plugins**. The operators wrap the upstream `kubeflow/manifests` 26.03 charts.
+Starting in **v26.3.0** (Alauda AI Platform v2.3), Kubeflow ships as OLM Helm Operators rather than the earlier Cluster Plugin form factor. Installation is performed from the ACP **OperatorHub** instead of **Cluster Plugins**. The operators wrap the upstream `kubeflow/manifests` 26.03 charts.
 
 Supported operators:
 
 - `kfbase-operator`: Kubeflow base components, including authentication and authorization, the central dashboard, Notebooks, PVC Viewer, TensorBoards, Volumes, Model Registry UI, KServe Endpoints UI, and the Model Catalog API service. Owns the `KubeflowBase` CR. Architecture: `amd64`, `arm64`.
-- `kfp-operator`: Kubeflow Pipelines (KFP runtime 2.16.0). Owns the `KubeflowPipelines` CR. **Architecture: `amd64` only** (Kubeflow Pipelines is x86_64-only per Alauda AI v2.3 supported configurations).
+- `kfp-operator`: Kubeflow Pipelines (KFP runtime 2.16.0). Owns the `KubeflowPipelines` CR. **Architecture: `amd64` only** (Kubeflow Pipelines is x86_64-only per Alauda AI Platform v2.3 supported configurations).
 - `kubeflow-trainer-operator`: Kubeflow Trainer v2 (controller-manager 2.1.0 + JobSet 0.10.1). Owns the `KubeflowTrainer` CR. Architecture: `amd64`, `arm64`. Replaces the deprecated `kftraining` plugin.
 
 > **Note:** The `kftraining` Cluster Plugin (Kubeflow Training Operator v1) was deprecated in earlier versions and has been retired in v26.3.0. Use `kubeflow-trainer-operator` (Trainer v2) instead.

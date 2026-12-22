@@ -23,7 +23,7 @@ If you hit RBAC errors, ask a cluster admin to grant your workbench ServiceAccou
 
 ## Build or use a prebuilt image
 
-Use `alaudadockerhub/fine_tune_with_llamafactory:v0.1.11`, or build your own from the `Containerfile` under [`assets/build-train-image/`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/build-train-image).
+Use `alaudadockerhub/fine_tune_with_llamafactory:v0.1.11`, or build your own from the `Containerfile` under `assets/build-train-image/`.
 
 ## Run the example notebook
 
@@ -33,10 +33,10 @@ For Huawei Ascend NPUs, use [`fine-tune-with-trainer-v2-mindspeed-npu.ipynb`](ht
 
 ## Scheduling with Kueue
 
-When [Kueue](https://kueue.sigs.k8s.io/) is installed, TrainJobs stay **suspended** until Kueue admits them against the configured `ClusterQueue` quota. Ready-to-apply YAMLs live in [`assets/kueue/`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue):
+When [Kueue](https://kueue.sigs.k8s.io/) is installed, TrainJobs stay **suspended** until Kueue admits them against the configured `ClusterQueue` quota. Ready-to-apply YAMLs live in `assets/kueue/`:
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/kueue
+base=https://<docs-host>/train/guides/assets/kueue
 NS=my-namespace  # edit to the namespace where you submit jobs
 # 1. Cluster admin — one ResourceFlavor + one ClusterQueue (edit nominalQuota to taste)
 kubectl apply -f $base/cluster-queue.yaml
@@ -48,9 +48,9 @@ curl -fsSL $base/trainjob-kueue-example.yaml | sed "s/<your-namespace>/$NS/" | k
 
 The three files in turn:
 
-- [`cluster-queue.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/cluster-queue.yaml) — a single `ResourceFlavor` plus a `ClusterQueue` covering cpu / memory / `nvidia.com/gpu`. Cluster admin applies it once per quota pool.
-- [`local-queue.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/local-queue.yaml) — a namespaced `LocalQueue` that references `cluster-queue`. Namespace admin applies it once per namespace.
-- [`trainjob-kueue-example.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/trainjob-kueue-example.yaml) — a `TrainJob` labelled `kueue.x-k8s.io/queue-name: local-queue`. The TrainJob stays Suspended until Kueue admits it; once admitted, JobSet brings the trainer pods up.
+- [`cluster-queue.yaml`](/train/guides/assets/kueue/cluster-queue.yaml) — a single `ResourceFlavor` plus a `ClusterQueue` covering cpu / memory / `nvidia.com/gpu`. Cluster admin applies it once per quota pool.
+- [`local-queue.yaml`](/train/guides/assets/kueue/local-queue.yaml) — a namespaced `LocalQueue` that references `cluster-queue`. Namespace admin applies it once per namespace.
+- [`trainjob-kueue-example.yaml`](/train/guides/assets/kueue/trainjob-kueue-example.yaml) — a `TrainJob` labelled `kueue.x-k8s.io/queue-name: local-queue`. The TrainJob stays Suspended until Kueue admits it; once admitted, JobSet brings the trainer pods up.
 
 See [Kueue docs](../components/kueue/intro) for the full setup.
 

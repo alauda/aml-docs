@@ -22,9 +22,13 @@ Alauda AI Platform Gateway is a required dependency of **Alauda AI Platform Infe
 
 Alauda AI Platform Gateway is installed and managed by Alauda AI Platform through the `envoyAIGateway` component in the `default` `AmlCluster`. The component key is unchanged by the rename. For installation and component configuration, see [Install Alauda AI Platform](../../../installation/ai-cluster.mdx).
 
+:::warning
+**Known issue ECO-2124: enable KServe before AI Gateway.** If the AI Gateway starts before the Gateway API Inference Extension CRDs exist, all `HTTPRoute` resources report `BackendNotFound` and AI gateway routing does not work. Before enabling `envoyAIGateway`, confirm that KServe is enabled and the `inferencepools` CRD exists (`kubectl get crd | grep inferencepools`). If AI Gateway was enabled first, restart the AI gateway pods after the CRD exists. See [Release notes](../../../overview/release_notes.mdx).
+:::
+
 ### Envoy Gateway on ACP 4.0.x and 4.1.x
 
-Agent Router runs as an extension of Envoy Gateway, so an Envoy Gateway operator installation is a prerequisite. **ACP 4.2 and later ship the Envoy Gateway operator**; **ACP 4.0.x and 4.1.x do not**, and Alauda AI Platform does not install it for you either (`envoyGateway` is `SharedManaged` and expects the operator to already exist). On those versions, install the Envoy Gateway operator (v1.5.9 or later) and its console plugin before you deploy Alauda AI Platform, following [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md). Without the operator the `envoy-ai-gateway` component cannot be installed and the AI gateway does not come up.
+Agent Router runs as an extension of Envoy Gateway, so an Envoy Gateway operator installation is a prerequisite. **ACP 4.2 and later ship the Envoy Gateway operator**; **ACP 4.0.x and 4.1.x do not**, and Alauda AI Platform does not install it for you either (`envoyGateway` is `SharedManaged` and expects the operator to already exist). On those versions, install the Envoy Gateway operator (v1.5.9 or later) and its console plugin before you deploy Alauda AI Platform, following [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md). On ACP 4.0.x and 4.1.x you must also upgrade the **Gateway API CRDs** to the versions required by Envoy Gateway v1.5.9 and Agent Router before installing the gateway. Without the operator and the upgraded CRDs the `envoy-ai-gateway` component cannot be installed and the AI gateway does not come up.
 
 ## Guides
 

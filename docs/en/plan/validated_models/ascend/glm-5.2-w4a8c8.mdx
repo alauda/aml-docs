@@ -101,12 +101,12 @@ prefill node and one decode node) → P→D proxy → prefill (`max_tokens=1`) �
 
 | Spec | File |
 |---|---|
-| Engines (P4 + D4), EPP, proxy, the two data-parallel presets | [`glm-5.2-w4a8c8-pd-4p4d-1m-llmisvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-pd-4p4d-1m-llmisvc.yaml) |
-| Mooncake master on the engine image (patch; InferNex Bridge v26.6.0 only) | [`glm-5.2-w4a8c8-mooncake-master-patch.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-mooncake-master-patch.yaml) |
-| MaaS ingress through the KServe gateway (optional; manual workaround for a known issue, see below) | [`glm-5.2-w4a8c8-maas-route.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-maas-route.yaml) |
+| Engines (P4 + D4), EPP, proxy, the two data-parallel presets | [`glm-5.2-w4a8c8-pd-4p4d-1m-llmisvc.yaml`](/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-pd-4p4d-1m-llmisvc.yaml) |
+| Mooncake master on the engine image (patch; InferNex Bridge v26.6.0 only) | [`glm-5.2-w4a8c8-mooncake-master-patch.yaml`](/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-mooncake-master-patch.yaml) |
+| MaaS ingress through the KServe gateway (optional; manual workaround for a known issue, see below) | [`glm-5.2-w4a8c8-maas-route.yaml`](/plan/validated_models/ascend/assets/glm-5.2-w4a8c8/glm-5.2-w4a8c8-maas-route.yaml) |
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/ascend/assets/glm-5.2-w4a8c8
+base=https://<docs-host>/plan/validated_models/ascend/assets/glm-5.2-w4a8c8
 curl -sO $base/glm-5.2-w4a8c8-pd-4p4d-1m-llmisvc.yaml
 curl -sO $base/glm-5.2-w4a8c8-mooncake-master-patch.yaml
 

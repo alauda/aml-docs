@@ -14,15 +14,20 @@ Optional capabilities, including **Knative** functionality for scaling inference
     [Recommended deployment option](https://kserve.github.io/website/docs/admin-guide/overview#generative-inference): For generative inference workloads, the **Standard** approach (previously known as RawKubernetes Deployment) is recommended as it provides the most control over resource allocation and scaling.
 :::
 
-## Downloading packages
+## Downloading packages \{#downloading-packages\}
 
 For the common procedure for downloading installation packages and the `violet` tool, see [Upload Packages](./package-upload.mdx).
 
-The package required for Alauda AI Platform is:
+The packages required for Alauda AI Platform are:
 
-- **Alauda AI Platform** — the main platform component for model management, inference services, and component lifecycle management.
+- **Alauda AI Platform** (`aml-operator`) — the main platform component for model management, inference services, and component lifecycle management.
+- **Alauda AI Platform Inference Management** (`kserve-operator`) — the KServe Operator. The `kserve` component defaults to `Managed`, so this package is required for a default installation.
+- **Alauda AI Platform Model Registry** (`model-registry-operator`) — the Model Registry Operator. The `registryCatalog` component defaults to `Managed`.
+- **CloudNativePG** (`cloudnative-pg`, v1.30.1-acp.2 for the 2.10 baseline) — the shared PostgreSQL operator used by Model Catalog and Model Registry.
 
-Download the package version that matches the Alauda AI Platform release and the target cluster architecture.
+Components that are `Managed` or `SharedManaged` by default (Authorino, LeaderWorkerSet, PostgreSQL, Redis, Envoy Gateway, and the AI gateway) also require their operator packages to be uploaded to the platform repository; upload every package listed in the release package manifest.
+
+Download the package version that matches the Alauda AI Platform release and the target cluster architecture (for example `amd64` or `arm64`).
 
 ## Prerequisites
 
@@ -49,7 +54,28 @@ kubectl get pods -n cnpg-system
 kubectl get clusters.postgresql.cnpg.io -A
 ```
 
-On **ACP 4.0.x and 4.1.x**, also install the **Envoy Gateway** operator (v1.5.9 or later) and its console plugin first: those ACP versions do not include it, and the Alauda AI Platform Gateway (`envoyAIGateway`) is built as an extension of Envoy Gateway. ACP 4.2 and later ship it. See [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md).
+Alauda AI Platform also requires a working StorageClass for persistent volumes of its stateful components (including the Model Catalog and Model Registry CloudNativePG clusters). This is usually provided by Alauda Build of Rook-Ceph on ACP; install and verify a default StorageClass before installing Alauda AI Platform. Set `spec.values.global.storageClass` to choose the StorageClass used for platform stateful components, and set `spec.components.registryCatalog.values.postgres.persistence.storageClassName` (or `existingClaim` to reuse a PVC) for the Model Catalog database:
+
+```yaml
+spec:
+  values:
+    global:
+      storageClass: <storage-class-name>
+  components:
+    registryCatalog:
+      values:
+        postgres:
+          persistence:
+            storageClassName: <storage-class-name>
+```
+
+Verify the StorageClass before installing:
+
+```bash
+kubectl get storageclass
+```
+
+On **ACP 4.0.x and 4.1.x**, also install the **Envoy Gateway** operator (v1.5.9 or later) and its console plugin first: those ACP versions do not include it, and the Alauda AI Platform Gateway (`envoyAIGateway`) is built as an extension of Envoy Gateway. ACP 4.2 and later ship it. On those ACP versions you must also upgrade the **Gateway API CRDs** to the versions required by Envoy Gateway v1.5.9 and the AI Gateway before installing the platform gateway; an older Gateway API CRD set can make the gateway fail to install or start. Follow the Gateway API CRD upgrade steps in the Envoy Gateway installation guide (or use the platform installer package for ACP 4.1, which upgrades the CRDs), and verify with `kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.status.storedVersions}'` before enabling `envoyAIGateway`. See [How to Install Envoy Gateway Operator and UI Before ACP 4.2](https://github.com/alauda/knowledge/blob/main/docs/en/solutions/How_to_Install_EnvoyGatewayOperator_And_UI_Before_ACP_4.2.md).
 
 ## Uploading packages
 
@@ -132,7 +158,7 @@ spec:
     cnpg:
       managementState: SharedManaged
     envoyAIGateway:
-      managementState: Unmanaged
+      managementState: Managed
     envoyGateway:
       managementState: SharedManaged
     feast:
@@ -142,6 +168,9 @@ spec:
     knativeServing:
       managementState: Unmanaged
       providerType: Operator
+    kserve:
+      # Managed by default; the default values are listed in Configure KServe below.
+      managementState: Managed
     lws:
       managementState: Managed
     mlflow:
@@ -208,6 +237,7 @@ The `spec.components` field uses configuration keys that correspond to the follo
 | `feast` | **Alauda Build of Feast** |
 | `infernexBridge` | **Alauda Build of InferNex Bridge** |
 | `knativeServing` | **Knative Serving** |
+| `kserve` | **Alauda AI Platform Inference Management** (Managed by default) |
 | `lws` | **Alauda Build of LeaderWorkerSet** |
 | `mlflow` | **MLflow** |
 | `npuOperator` | **Alauda Build of NPU Operator** |
@@ -263,6 +293,20 @@ spec:
       managementState: Managed
 ```
 
+:::warning
+**Enable KServe before enabling AI Gateway (ECO-2124)**
+
+`envoyAIGateway` is `Managed` by default, so a default installation enables AI Gateway and KServe together. If AI Gateway starts before KServe has created the Gateway API Inference Extension CRDs, `HTTPRoute` resources can report `BackendNotFound`.
+
+Before enabling AI Gateway on an existing installation, make sure KServe is enabled and the `inferencepools` CRD exists:
+
+```bash
+kubectl get crd | grep inferencepools
+```
+
+If AI Gateway was enabled before KServe, restart the AI Gateway gateway pods after the CRD exists, or wait for the control-plane pods to reconcile. See [Release notes](../overview/release_notes.mdx) for ECO-2124.
+:::
+
 :::info
 **Enable Knative functionality**
 
@@ -278,7 +322,7 @@ spec:
 
 ### Configure KServe
 
-**Alauda AI Platform Inference Management** is installed and managed by Alauda AI Platform. The `kserve` component in the `default` `AmlCluster` instance defaults to `Managed`, so Alauda AI Platform installs the KServe Operator and automatically creates the `KServe` instance. You do not need to upload the KServe Operator package, install the Operator from OperatorHub, or create a `KServe` custom resource manually.
+**Alauda AI Platform Inference Management** is installed and managed by Alauda AI Platform. The `kserve` component in the `default` `AmlCluster` instance defaults to `Managed`, so Alauda AI Platform installs the KServe Operator and automatically creates the `KServe` instance. Upload the `kserve-operator` package together with the Alauda AI Platform package before installing (see [Downloading packages](#downloading-packages)); you do not need to install the Operator from OperatorHub or create a `KServe` custom resource manually.
 
 The KServe parameters are exposed through `spec.components.kserve.values`. Merge the settings you need into the existing `default` `AmlCluster`:
 
@@ -549,8 +593,7 @@ with the target language code and providing the translated
 
   Then restart containerd or apply the equivalent node-runtime configuration through your cluster management system. This configuration must exist on the nodes where inference service pods are scheduled; otherwise the pod image pull will fail even if Model Catalog can list the model. The exact containerd configuration path can vary by Kubernetes distribution; after applying the configuration, verify that the node can pull a Model Catalog image, for example with `crictl pull <registry-host:port>/<repository>:<tag>`.
 
-- **Source of PVC**: Choose whether to reuse an existing PVC or create a new one. Use `CreateNew` to let the installation create the PVC.
-- **StorageClass Name**: StorageClass used when creating a new PVC.
+- **StorageClass Name**: StorageClass used when creating the database volume. The catalog database runs as a CloudNativePG `Cluster`, so only the size (`values.postgres.persistence.size`, default `1Gi`) and the StorageClass (`values.postgres.persistence.storageClassName`) apply. Reusing an existing PVC (`existingClaim`) is not supported: a value that still carries `persistence.existingClaim` is ignored.
 
 Saving the configuration installs the Alauda AI Platform Model Registry operator and creates the platform's `ModelCatalog` instance in the `aml-model-registries` namespace, which is the default `spec.components.registryCatalog.registriesNamespace`. The `AmlCluster` does **not** create a model registry backend: an administrator creates registries afterwards in the console, see [Create a registry](../deploy/model_management/model_repository.mdx). The catalog's own database and any registry you create afterwards run on CloudNativePG `Cluster` objects, which is why the `cnpg` component must be available.
 
@@ -748,13 +791,12 @@ The default audit output path is `/cpaas/audit` on the host. However, on some op
 To modify the audit output path, update the `AmlCluster` default resource and add the `amlSkipper.auditLogHostPath.path` configuration under `spec.values`. For example:
 
 ```yaml
-apiVersion: amlclusters.aml.dev/v1alpha1
+apiVersion: amlclusters.aml.dev/v1alpha3
 kind: AmlCluster
 metadata:
   name: default
-  ...
 spec:
-  ...
+  # Keep the existing spec fields of the default instance.
   values:
     amlSkipper:
       auditLogHostPath:

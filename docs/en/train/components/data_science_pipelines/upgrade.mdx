@@ -25,10 +25,13 @@ DSPA configuration, see [Create a Data Science Pipelines Application](../../pipe
 - Export the DSPA manifests and record the current operator and operand state:
 
   ```bash
-  kubectl get subscription -A -l operators.coreos.com/data-science-pipelines-operator -o yaml
-  kubectl get csv -A | grep data-science-pipelines-operator
-  kubectl get dspa -A -o yaml > dspa-backup.yaml
-  kubectl get pods -A -l app.kubernetes.io/part-of=data-science-pipelines -o wide
+  # Operator and CSV live in the operator namespace; on a shared or large cluster,
+  # prefer the operator namespace instead of -A to avoid listing every namespace.
+  kubectl get subscription -n data-science-pipelines-operator -o yaml
+  kubectl get csv -n data-science-pipelines-operator
+  # Back up the DSPA resources per project namespace.
+  kubectl get dspa -n <namespace> -o yaml > dspa-backup.yaml
+  kubectl get pods -n <namespace> -l app.kubernetes.io/part-of=data-science-pipelines -o wide
   ```
 
 - Ensure the shared Kubeflow Pipelines `kfp-operator` is not installed. DSPO
@@ -106,9 +109,11 @@ The new CSV must show `Succeeded`, and the controller deployment must have all
 requested replicas Ready. Then verify every DSPA and its components:
 
 ```bash
-kubectl get dspa -A
-kubectl get pods -A -l app.kubernetes.io/part-of=data-science-pipelines
+kubectl get dspa -n <namespace>
+kubectl get pods -n <namespace> -l app.kubernetes.io/part-of=data-science-pipelines
 ```
+
+On a shared or large cluster, avoid cluster-wide `-A` queries in automation; scope them to the project namespace. If you must list all DSPAs, use `-o custom-columns` or `--chunk-size` and expect a large response.
 
 For each DSPA, confirm `Ready=True`, `APIServerReady=True`,
 `PersistenceAgentReady=True`, `ScheduledWorkflowReady=True`, and

@@ -1,5 +1,5 @@
 ---
-weight: 30
+weight: 31
 ---
 
 # Run Kubeflow Pipelines from a Kale Workbench
@@ -227,7 +227,11 @@ spec:
       - name: NOTEBOOK_ARGS
         value: --ServerApp.token='' --ServerApp.password=''
       - name: KF_PIPELINES_ENDPOINT
-        value: http://ml-pipeline.kubeflow.svc.cluster.local:8888
+        # Use the Service address of the KFP API in your environment:
+        # - Kubeflow Pipelines: http://ml-pipeline.kubeflow.svc.cluster.local:8888
+        # - Data Science Pipelines Operator (DSPA in the workbench namespace):
+        #   http://<dspa-name>-ds-pipeline.<workbench-namespace>.svc.cluster.local:8888
+        value: http://<kfp-service>.<kfp-namespace>.svc.cluster.local:8888
       - name: KALE_CONFIG_PATH
         value: /etc/kale/kfp_server_config.json
       # Default image for every generated KFP step without an image override.

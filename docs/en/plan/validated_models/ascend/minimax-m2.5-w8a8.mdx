@@ -1,5 +1,5 @@
 ---
-weight: 50
+weight: 51
 i18n:
   title:
     en: MiniMax-M2.5 (W8A8)
@@ -7,6 +7,10 @@ i18n:
 ---
 
 # MiniMax-M2.5 (W8A8)
+
+:::note
+**Known issues ECO-2154 and ECO-2153 (cross-node DP/PP):** in Alauda AI Platform 2.10.0, cross-node data parallel (DP) and pipeline parallel (PP) inference with an `LLMInferenceService` has been reported to fail: the member container can report `RunContainerError` (ECO-2154), or not all LeaderWorkerSet members become Ready (ECO-2153). These issues are still under analysis and may depend on the environment. The validation on this page used the Ascend vLLM-Ascend image and configuration stated on this page and remains the reference for that environment. Check [Release notes](../../../overview/release_notes.mdx) for the current status before you deploy cross-node DP/PP.
+:::
 
 `minimax_m2`-architecture model (`MiniMaxM2ForCausalLM`) — a 256-expert MoE (8 experts
 per token, **no** shared expert) with **62 layers of full attention** (GQA 48/8 heads,
@@ -139,10 +143,10 @@ baseline):
 
 | Spec | File |
 |---|---|
-| agg, DP2 × TP=8 | [`minimax-m2.5-w8a8-agg-llmisvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/minimax-m2.5-w8a8/minimax-m2.5-w8a8-agg-llmisvc.yaml) |
+| agg, DP2 × TP=8 | [`minimax-m2.5-w8a8-agg-llmisvc.yaml`](/plan/validated_models/ascend/assets/minimax-m2.5-w8a8/minimax-m2.5-w8a8-agg-llmisvc.yaml) |
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/ascend/assets/minimax-m2.5-w8a8
+base=https://<docs-host>/plan/validated_models/ascend/assets/minimax-m2.5-w8a8
 
 # 1. Stage the ~230 GB weights on a node-local directory on BOTH nodes (byte-identical),
 #    then edit the manifest: set the namespace, pin the two hostPath PVs to your node

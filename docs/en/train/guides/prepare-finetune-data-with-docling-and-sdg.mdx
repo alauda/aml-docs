@@ -43,8 +43,9 @@ Keep the notebook and `assets/docling-sdg/` together when you download them:
 git clone --depth 1 --filter=blob:none --sparse https://github.com/alauda/aml-docs.git
 git -C aml-docs sparse-checkout set --no-cone \
   /docs/en/train/guides/notebooks/prepare-finetune-data-with-docling-and-sdg.ipynb \
-  /docs/en/train/guides/assets/docling-sdg/
+  /docs/public/train/guides/assets/docling-sdg/
 cd aml-docs/docs/en/train/guides
+mkdir -p assets && cp -r ../../../public/train/guides/assets/docling-sdg assets/
 ```
 
 ## Prerequisites \{#prerequisites}
@@ -172,7 +173,7 @@ the ODH default for domain Q&A, but it expects extra in-context columns
 hold concurrency of about 50. Start with a three-block flow instead, then
 switch to a registry flow once the teacher and schema are in place.
 
-[`assets/docling-sdg/flow.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/docling-sdg/flow.yaml)
+[`assets/docling-sdg/flow.yaml`](/train/guides/assets/docling-sdg/flow.yaml)
 is that three-block flow: prompt → `LLMChatBlock` → extract. Required columns
 are `document` and `domain`.
 
