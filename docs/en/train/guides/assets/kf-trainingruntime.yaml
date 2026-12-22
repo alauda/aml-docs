@@ -52,7 +52,7 @@ spec:
                       env:
                       # Step 1: set DATASET_URL to download dataset from gitlab.
                       - name: DATASET_URL
-                        value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amldatasets/identity-alauda"
+                        value: "https://git.example.com/mlops-demo-ai-test/amldatasets/identity-alauda"
                       # Step 2: set GIT_USER and GIT_TOKEN to access private git repo.
                       # NOTE: if your dataset is located in different storage like S3, you need to modify the initializer container to download dataset from S3 instead of git.
                       - name: GIT_USER
@@ -123,7 +123,7 @@ spec:
                       # Step 3: set BASE_MODEL_URL to download base model from gitlab. Make sure the GIT_USER and GIT_TOKEN have access to this git repo.
                       # NOTE: model repo name should not be the same as dataset repo name, otherwise the initializer may fail to download model and dataset correctly since they use the same PVC and the same git clone command.
                       - name: BASE_MODEL_URL
-                        value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
+                        value: "https://git.example.com/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
                       - name: GIT_USER
                         valueFrom:
                           secretKeyRef:
@@ -179,9 +179,9 @@ spec:
                       image: <registry-address>/mlops/fine_tune_with_llamafactory:v0.1.11
                       env:
                       - name: BASE_MODEL_URL
-                        value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
+                        value: "https://git.example.com/mlops-demo-ai-test/amlmodels/qwen3-0.6b"
                       - name: DATASET_URL
-                        value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amldatasets/identity-alauda"
+                        value: "https://git.example.com/mlops-demo-ai-test/amldatasets/identity-alauda"
                       - name: GIT_USER
                         valueFrom:
                           secretKeyRef:
@@ -203,7 +203,7 @@ spec:
                       - name: MODEL_OUTPUT_DIR
                         value: /mnt/workspace/output_model
                       - name: OUTPUT_MODEL_URL
-                        value: "https://aml-gitlab.alaudatech.net/mlops-demo-ai-test/amlmodels/wy-sft-output"
+                        value: "https://git.example.com/mlops-demo-ai-test/amlmodels/wy-sft-output"
                       command:
                         - bash
                         - -c

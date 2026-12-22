@@ -23,8 +23,7 @@ support matrix continues to list `v1.21.0-2`.
   feature is claimed by this chart maintenance update.
 
 Changes are sourced from the
-[previous-release-to-candidate comparison](https://code.alauda.io/mlops/data/label-studio-chart/-/compare/v1.21.0-2...5200d5e36793f4185fdae311043cc1a46114fd5e)
-and the [release change list](https://code.alauda.io/mlops/data/label-studio-chart/-/blob/release/label-studio-v1.21.0-3/release-materials/label-studio-v1.21.0-3/1-change-list.md).
+previous-release-to-candidate comparison and the release change list.
 
 ### Bug Fixes
 
@@ -37,8 +36,7 @@ a shipped chart defect or a chart source fix.
 
 No verified CVE fix is recorded for this candidate. Image vulnerability, secret,
 and virus scans using the required `2026-11-15` vulnerability database remain
-outstanding. See the
-[security entries](https://code.alauda.io/mlops/data/label-studio-chart/-/blob/release/label-studio-v1.21.0-3/release-materials/label-studio-v1.21.0-3/2-security-entries.md).
+outstanding. See the security entries.
 
 ### Breaking Change
 
@@ -65,8 +63,7 @@ This inspection does not establish upgrade compatibility.
 
 ### Known Issues
 
-The following entries match the current
-[deferred issues and release blockers](https://code.alauda.io/mlops/data/label-studio-chart/-/blob/release/label-studio-v1.21.0-3/release-materials/label-studio-v1.21.0-3/4-deferred-issues.md):
+The following entries match the current deferred issues and release blockers:
 
 - Required x86 and arm64 fresh-install and annotation-workflow rounds are incomplete. Edge x86 recovery and HTTP smoke passed with persistence disabled; this does not validate a clean customer installation or data durability.
 - Image audit, vulnerability, secret, virus, rendered-manifest, and live security evidence is incomplete. Completed release scans using the required Trivy database freeze date `2026-11-15` are not available.
@@ -78,8 +75,7 @@ These are unresolved release gates, not approved production deferrals.
 
 ### Compatibility
 
-The [compatibility report](https://code.alauda.io/mlops/data/label-studio-chart/-/blob/release/label-studio-v1.21.0-3/release-materials/label-studio-v1.21.0-3/7-compatibility.md)
-remains incomplete. It identifies x86 and arm as validation targets and
+The compatibility report remains incomplete. It identifies x86 and arm as validation targets and
 PostgreSQL 13+ as a documented requirement. It records the declared ACP and
 Alauda AI targets separately from tested or published support.
 
@@ -92,8 +88,7 @@ Alauda AI targets separately from tested or published support.
   recovery; arm64 functional validation has not passed. Multi-arch image
   metadata alone is not an architecture test result.
 
-The [x86 recovery record](https://code.alauda.io/mlops/data/label-studio-chart/-/blob/release/label-studio-v1.21.0-3/release-materials/label-studio-v1.21.0-3/evidence/edge-init-recovery-2026-11-19.md)
-reports successful database migration, a ready application and nginx pod, and
+The x86 recovery record reports successful database migration, a ready application and nginx pod, and
 HTTP 200 for health, nginx health, login, and signup. Persistence was disabled
 and the database was temporary. The run did not establish a clean catalog
 installation, a full annotation workflow, upgrade support, or data durability.

@@ -1,7 +1,7 @@
 ARG TARGETARCH
 
 # FROM ascend/cann:8.5.0-910b-ubuntu22.04-py3.11
-FROM build-harbor.alauda.cn/mlops/cann:8.5.0-910b-ubuntu22.04-py3.11
+FROM <registry-address>/mlops/cann:8.5.0-910b-ubuntu22.04-py3.11
 ARG TARGETARCH
 
 ARG PYTHON_VERSION=3.11

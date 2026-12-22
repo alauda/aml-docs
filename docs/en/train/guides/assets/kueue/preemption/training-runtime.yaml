@@ -57,7 +57,7 @@ spec:
                   containers:
                     - name: node
                       # Replace with your training image; see training-runtimes.mdx.
-                      image: build-harbor.alauda.cn/mlops/llamafactory0.9-cu126-amd64:v0.1.0
+                      image: <registry-address>/mlops/llamafactory0.9-cu126-amd64:v0.1.0
                       env:
                         - { name: PYTHONUNBUFFERED, value: "1" }
                         - { name: HF_HOME, value: /workspace/hf_cache }

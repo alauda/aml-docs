@@ -105,7 +105,7 @@ spec:
 
 <Callouts>
 
-1. `spec.image` — the Apache Spark runtime image for the driver and executors. On an air-gapped cluster, use the copy relocated into the platform registry (recorded in the CSV `relatedImages`) or your internal mirror, e.g. `build-harbor.alauda.cn/mlops/spark:4.0.1`.
+1. `spec.image` — the Apache Spark runtime image for the driver and executors. On an air-gapped cluster, use the copy relocated into the platform registry (recorded in the CSV `relatedImages`) or your internal mirror, e.g. `registry.example.com/mlops/spark:4.0.1`.
 2. `spec.mainApplicationFile` — path or URL to the application artifact. `local://` refers to a path inside the image; the Spark examples jar ships in the Spark image.
 3. `spec.arguments` — arguments passed to the application; for Spark Pi this is the number of partitions.
 4. `spec.driver.serviceAccount` — must reference the `ServiceAccount` created in step 1.
