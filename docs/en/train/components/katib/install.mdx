@@ -20,11 +20,11 @@ weight: 20
    kind: Katib
    metadata:
      name: katib
-     namespace: mlops-demo-e2e
+     namespace: <namespace>
    spec:
      database:
        type: mysql
-       host: mysql-kfp.mlops-demo-e2e.svc
+       host: mysql-kfp.<namespace>.svc
        port: "3306"
        database: katib
        existingSecret: katib-database

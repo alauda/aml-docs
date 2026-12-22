@@ -15,7 +15,7 @@ For the product overview, see [Model as a Service (MaaS)](intro.mdx). For admini
 
 MaaS opens in a side panel over the current page. It is tied to your user identity rather than to a project namespace, so you can open it from any view. The available model name is the published model's client-facing name, which can be different from the underlying Kubernetes service name or provider model name.
 
-The panel contains two tabs:
+The account menu entry is shown only when a namespace is selected. When you have no accessible namespace (for example, a subscription-only user landing on the home page), the home page shows the same **My Subscriptions** panel inline and the account menu hides the duplicate entry. The panel contains two tabs:
 
 - **API Keys** — create and manage your MaaS credentials and find an access example.
 - **Usage** — review quota status and personal usage for a subscription.
@@ -113,9 +113,10 @@ Replace `<published-model-name>` with the client-facing model name shown in your
 When the platform administrator enables platform login tokens for inference, you can call a model with your platform login token instead of creating an API key. This is meant for tools you already sign in to, such as a coding agent or a notebook that carries your session token.
 
 - Send your platform login token as the bearer token. No MaaS API key is needed.
-- Name the subscription you want to use in the `X-MaaS-Subscription` header. The request is refused unless you are a member of that subscription.
-- If you name no subscription, the request uses your default subscription: the highest-priority subscription you are a member of that carries the `maas.alauda.io/default-subscription` label. If you have none, the request is refused.
-- The model never receives your login token; the gateway removes it before forwarding. Usage from these calls is recorded against your user and reported separately from API-key traffic, so you can see how much quota a tool consumed.
+- Name the subscription you want to use in the `X-MaaS-Subscription` header. The request is refused with HTTP `403` and `error.code=access_denied` unless you are a member of that subscription.
+- If you name no subscription, the request uses your default subscription: a subscription you are a member of that carries the label `maas.alauda.io/default-subscription: "true"` (the value is case-insensitive; any value other than `"true"` is ignored). When several default subscriptions apply, the highest `priority` wins, then the largest `maxLimit`, then the lexicographically smallest name; the data plane prefers a default subscription that is eligible for the allocation check. If you have no default subscription, the request is refused with HTTP `403` and `error.code=subscription_required`.
+- On the automatic subscription selection path (for example, selecting a subscription implicitly when listing models or when no explicit/default selection resolves one), a caller who can access multiple subscriptions and has no explicit or default selection is refused with `multiple_subscriptions` (`MultipleSubscriptionsError`).
+- The model never receives your login token; the gateway removes it before forwarding. Usage from these calls is recorded against your user and included in the same per-user usage aggregates as API-key traffic; the default usage report groups by username, subscription, client model, and upstream model, so it does not separate platform-login-token traffic from API-key traffic in a dedicated column.
 
   ```bash
   curl "${MAAS_ENDPOINT}/chat/completions" \
@@ -182,7 +183,7 @@ Quota consumption is tracked per user, subscription, and model. Your API keys sh
 
 Limits exist at three independent levels and any of them can reject your request: a total budget for a period, token or request rate limits per time window, and a cap on requests in flight. For what each level means and which error it produces, see [MaaS Quotas and Rate Limits](quota_and_limits.mdx).
 
-When a quota window is close to its limit, reduce request volume or ask your administrator to review the subscription. When the quota is exhausted, the gateway returns `429 Too Many Requests`. The quota panel shows the configured limit, current usage when available, and the reset time.
+When a quota window is close to its limit, reduce request volume or ask your administrator to review the subscription. When an allocation quota is exhausted or invalid, the gateway returns HTTP `403` with an `error.code` (`insufficient_quota`, `subscription_not_yet_valid`, `subscription_expired`, or `subscription_deleted`). Exceeding a token or request rate limit returns HTTP `429` with an empty body; exceeding the concurrency limit returns HTTP `429` with `error.code=concurrency_limit_exceeded`. The quota panel shows the configured limit, current usage when available, and the reset time.
 
 ## View personal usage
 
@@ -203,10 +204,10 @@ This is a personal view: it includes only requests made with API keys that belon
 | Status | Meaning | What to do |
 | --- | --- | --- |
 | `401 Unauthorized` | The API key is missing, invalid, expired, or revoked. | Check the `Authorization` header and create a new key if necessary. |
-| `403 Forbidden` | The caller is authenticated but not permitted to use this endpoint (for example, the subscription behind the key is still being provisioned, or administrators have disabled inference on it). | Contact your MaaS administrator to confirm the subscription's status. |
+| `403 Forbidden` | The caller is authenticated but not permitted: for example, the subscription is still being provisioned, inference is disabled on it, the subscription is not a member of the caller (`access_denied`), no default subscription exists for a platform-login-token call (`subscription_required`), or an allocation quota is exhausted or invalid (`insufficient_quota`, `subscription_not_yet_valid`, `subscription_expired`, `subscription_deleted`). | Read `error.code` and contact your MaaS administrator to confirm the subscription's status. |
 | `404 Not Found` | The requested model does not exist, is not published, is not included in any subscription this key owns, or administrators have restricted it to users or groups that do not include you. | Confirm the model name and, if the model is correct, ask your MaaS administrator to add it to a subscription you own or to grant your account access. |
-| `429 Too Many Requests` | The subscription quota for the user, model, or time window is exhausted. | Wait for the quota to reset or ask the administrator to review the limit. |
-| `5xx` | The gateway or model backend encountered an error. | Retry when appropriate and contact the platform administrator if the problem continues. |
+| `429 Too Many Requests` | A token or request rate limit window is exceeded (empty body), or the concurrency limit is exceeded (`error.code=concurrency_limit_exceeded`). | Wait for the window to reset, reduce concurrency, or ask the administrator to review the limit. |
+| `5xx` | The gateway or model backend encountered an error. When `gateway.rateLimit.failureMode=Deny`, a Redis failure for the concurrency limiter returns `500` with `error.code=concurrency_unavailable`. | Retry when appropriate and contact the platform administrator if the problem continues. |
 
 A model can also be visible in the access list but temporarily unavailable while its inference service is not ready. If requests continue to fail after the service should be ready, contact the administrator with the model name and request time.
 

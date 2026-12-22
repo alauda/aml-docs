@@ -9,7 +9,7 @@ When training jobs share a cluster with online `InferenceService` workloads, you
 - **Inference is protected.** It always has the GPU it needs; queue admission is constant-time and never blocked behind a training job.
 - **Training fills the gap.** Whenever inference is below peak, training borrows the idle GPU and makes progress — but yields the moment inference reclaims its quota.
 
-This guide wires up Kubeflow Trainer v2 + Kueue + HuggingFace Trainer checkpointing to get that behaviour with a small set of asset YAMLs. Everything here was verified end-to-end with the [`c12_kueue_preemption.sh`](https://github.com/alauda/aml-docs/tree/master/e2e/cases/c12_kueue_preemption.sh) case in the repo's e2e harness.
+This guide wires up Kubeflow Trainer v2 + Kueue + HuggingFace Trainer checkpointing to get that behaviour with a small set of asset YAMLs. Everything here was verified end-to-end with the [`c12_kueue_preemption.sh`](https://github.com/alauda/aml-docs/tree/release-2.10/e2e/cases/c12_kueue_preemption.sh) case in the repo's e2e harness.
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ The core idea is a **two-ClusterQueue cohort**. Inference owns the GPU nominal q
 Apply the cohort and per-namespace LocalQueues:
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/kueue/preemption
+base=https://<docs-host>/train/guides/assets/kueue/preemption
 NS=my-namespace  # edit to the namespace where you submit jobs
 
 # 1. Cluster admin — one ResourceFlavor + two cohort ClusterQueues.
@@ -59,9 +59,9 @@ curl -fsSL $base/local-queues.yaml | sed "s/<your-namespace>/$NS/" | kubectl app
 
 The asset files in turn:
 
-- [`cluster-queues.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/preemption/cluster-queues.yaml) — the cohort, both ClusterQueues, and the `ResourceFlavor`. Edit `nominalQuota` and `borrowingLimit` to match the GPUs you want to lend out.
-- [`workload-priorities.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/preemption/workload-priorities.yaml) — two `WorkloadPriorityClass` values: `c12-inference-prio=1000`, `c12-training-prio=10`. Without these, the cohort reclamation rule still fires, but you have no in-queue priority order.
-- [`local-queues.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/preemption/local-queues.yaml) — `c12-inference-lq` and `c12-training-lq`, one per ClusterQueue.
+- [`cluster-queues.yaml`](/train/guides/assets/kueue/preemption/cluster-queues.yaml) — the cohort, both ClusterQueues, and the `ResourceFlavor`. Edit `nominalQuota` and `borrowingLimit` to match the GPUs you want to lend out.
+- [`workload-priorities.yaml`](/train/guides/assets/kueue/preemption/workload-priorities.yaml) — two `WorkloadPriorityClass` values: `c12-inference-prio=1000`, `c12-training-prio=10`. Without these, the cohort reclamation rule still fires, but you have no in-queue priority order.
+- [`local-queues.yaml`](/train/guides/assets/kueue/preemption/local-queues.yaml) — `c12-inference-lq` and `c12-training-lq`, one per ClusterQueue.
 
 ## Make the TrainJob preemption-safe \{#make-the-trainjob-preemption-safe}
 
@@ -72,7 +72,7 @@ A preempted TrainJob's pods are killed (SIGTERM, then SIGKILL after the grace pe
 3. **Resume on next start.** HuggingFace Trainer's `.train(resume_from_checkpoint=<path>)` makes it pick up `checkpoint-N/` from `output_dir` automatically. LlamaFactory, training_hub, mini_trainer, and any other Trainer-based recipe inherit this for free — they all expose the same `output_dir` / `save_strategy` / `resume_from_checkpoint` knobs.
 4. **A graceful exit.** Set `terminationGracePeriodSeconds` high enough that the trainer's signal handler can flush a final checkpoint before SIGKILL.
 
-The [`training-runtime.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kueue/preemption/training-runtime.yaml) asset bundles all four into a runnable `TrainingRuntime`. The trainer-script core looks like this:
+The [`training-runtime.yaml`](/train/guides/assets/kueue/preemption/training-runtime.yaml) asset bundles all four into a runnable `TrainingRuntime`. The trainer-script core looks like this:
 
 ```yaml
 spec:
@@ -258,7 +258,7 @@ kubectl -n "$NS" get workload \
 
 A training Workload that has been preempted at least once will show `reason: InCohortReclamation`. Its replacement (after inference finishes) will be a fresh Workload with the same JobSet ancestry but a new UID — Trainer v2 names them deterministically from the TrainJob, so the TrainJob name stays stable across restarts.
 
-For repeatable end-to-end coverage of this whole flow against a HAMI cluster, the [`c12_kueue_preemption.sh`](https://github.com/alauda/aml-docs/tree/master/e2e/cases/c12_kueue_preemption.sh) case in the repo's `e2e/` harness wires up the cohort, submits the TrainJob, fires a high-priority preemptor, and asserts on the `InCohortReclamation` condition + checkpoint resume.
+For repeatable end-to-end coverage of this whole flow against a HAMI cluster, the [`c12_kueue_preemption.sh`](https://github.com/alauda/aml-docs/tree/release-2.10/e2e/cases/c12_kueue_preemption.sh) case in the repo's `e2e/` harness wires up the cohort, submits the TrainJob, fires a high-priority preemptor, and asserts on the `InCohortReclamation` condition + checkpoint resume.
 
 :::note
 Preemption is **stateful** — it interacts with whatever the trainer was doing when SIGTERM hit. Always run the preemption-resume loop at least once against a representative TrainingRuntime + dataset before relying on it in production. The mechanism is bullet-proof; the worst case is a small amount of repeated work between the last checkpoint and SIGTERM.

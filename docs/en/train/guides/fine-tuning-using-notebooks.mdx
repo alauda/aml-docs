@@ -10,7 +10,7 @@ Use it when you want interactive control, custom training scripts, and per-exper
 
 ## Scope
 
-- Alauda AI 1.3 and later.
+- Alauda AI Platform 2.10 (Workbench is available since Alauda AI Platform 1.3).
 - LLM fine-tuning on x86_64 + NVIDIA GPUs. Other model families (e.g. YOLOv5) need their own image, scripts, and dataset format.
 - NPU clusters need a runtime image compatible with the vendor stack — see [Running on non-NVIDIA GPUs](#non-nvidia) below or the [Ascend NPU recipes](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx).
 
@@ -342,13 +342,14 @@ On a secured (SSO + multi-tenant) MLflow install the job must also authenticate 
 > uploading the output artifact. Inference services from base + adapter pairs
 > are not yet supported.
 
-1. Open **AI Hub > Model Registry**, register the fine-tuned output URI as a
+1. Open **Model Serving > Model Registry**, register the fine-tuned output URI as a
    new model version, and set Task Type and Framework in its metadata (for
    example, `text-generation` and `transformers`).
-2. Open the active version and select **Create Inference API**.
+2. Open the active version and select **Deploy Inference Service**.
 3. Pick the vLLM runtime that matches the cluster's CUDA, fill storage/resource
-   and GPU settings, and click **Publish**.
-4. Once running, click **Experience** to chat with the model (only when the
+   and GPU settings, and click **Deploy**.
+4. Once running, click **API Usage Examples** to get request examples, or open
+   the model in **Gen AI studio > Playground** to chat with it (only when the
    model includes a `chat_template`).
 
 ## Running on non-NVIDIA GPUs \{#non-nvidia}

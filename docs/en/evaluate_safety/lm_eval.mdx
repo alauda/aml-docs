@@ -11,7 +11,7 @@ This document describes running an evaluation job against an LLM served as a Kub
 
 - TrustyAI Operator installed (see [Install TrustyAI](./components/trustyai/install)).
 - An LLM deployed as an InferenceService in the target namespace (e.g. vLLM or Hugging Face runtime).
-- For tasks or tokenizers that require download from the internet (e.g. Hugging Face): **allowOnline** must be enabled on the LMEvalJob, and the cluster must permit it (e.g. `permitOnline: allow` in the DataScienceCluster TrustyAI eval config). Enabling online access has security implications; see the Red Hat documentation.
+- For tasks or tokenizers that require download from the internet (e.g. Hugging Face): **allowOnline** must be enabled on the LMEvalJob, and the platform's TrustyAI evaluation configuration must permit online access (`permitOnline: allow` on the TrustyAI instance managed by Alauda Build of TrustyAI). Enabling online access has security implications.
 
 ## Run an evaluation job
 
@@ -164,7 +164,7 @@ Example result shape for the `arc_easy` task (key fields; the full output includ
   },
   "config": {
     "model": "local-completions",
-    "model_args": "model=<inference-service-name>,base_url=http://<inference-service-name>.trustyai-e2e-test.svc/v1/completions,num_concurrent=1,max_retries=3,tokenized_requests=True,tokenizer=......",
+    "model_args": "model=<inference-service-name>,base_url=http://<inference-service-name>.<namespace>.svc/v1/completions,num_concurrent=1,max_retries=3,tokenized_requests=True,tokenizer=......",
     "batch_size": "1",
     "device": "cpu",
     "limit": 2.0,

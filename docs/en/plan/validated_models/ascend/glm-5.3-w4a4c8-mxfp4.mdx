@@ -59,7 +59,7 @@ server-side default was not tested).
 |---|---|---|---|
 | Atlas 850 × 1 (Ascend 950DT 96 GB × 8; "A5" in the platform console), openEuler 24.03 LTS-SP4 | vLLM-Ascend | `v0.30.0-a5-openeuler` (arm64 `sha256:d95c8210…`, vLLM 0.30.0, CANN 9.2.1) with its bundled fastokens 0.2.0 | ✅ Coding-agent replay sweep 8 / 16 / 32 / 64 sessions at reasoning effort `max` and `low`, through MaaS |
 
-Platform: Alauda AI `v2.10.0-beta.32` (aml-operator), Alauda Build of InferNex Bridge `v26.6.0`,
+Platform: Alauda AI Platform `v2.10.0` (aml-operator), Alauda Build of InferNex Bridge `v26.6.0`,
 KServe `v0.20.0-1`. NPU driver (Ascend HDK) `25.6.rc1`, firmware `9.0.0.200.200`.
 
 :::note
@@ -130,10 +130,10 @@ fixed it; the engine reads it at start-up.
 
 | Spec | File |
 |---|---|
-| passwd `ConfigMap` for uid 1000 + `LLMInferenceService` | [`glm-5.3-w4a4c8-mxfp4-agg-llmisvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/glm-5.3-w4a4c8-mxfp4/glm-5.3-w4a4c8-mxfp4-agg-llmisvc.yaml) |
+| passwd `ConfigMap` for uid 1000 + `LLMInferenceService` | [`glm-5.3-w4a4c8-mxfp4-agg-llmisvc.yaml`](/plan/validated_models/ascend/assets/glm-5.3-w4a4c8-mxfp4/glm-5.3-w4a4c8-mxfp4-agg-llmisvc.yaml) |
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/ascend/assets/glm-5.3-w4a4c8-mxfp4
+base=https://<docs-host>/plan/validated_models/ascend/assets/glm-5.3-w4a4c8-mxfp4
 curl -sO $base/glm-5.3-w4a4c8-mxfp4-agg-llmisvc.yaml
 
 # 1. Edit the file first: replace every `demo` with your namespace, point spec.model.uri

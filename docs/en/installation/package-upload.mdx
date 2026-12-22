@@ -35,6 +35,12 @@ In the Web Console, switch to the **Administrator** view:
    chmod +x <path-to-violet>
    ```
 
+## Before you upload
+
+- Your platform account must be a **Platform Administrator** (or a user allowed to upload packages in the Marketplace).
+- Authenticate with either `--platform-username` / `--platform-password`, or a platform token with `--platform-token=<platform-token>`.
+- `--clusters` accepts a comma-separated list of target clusters, for example `--clusters=global,ctyun-g5-c1`. The default is `global`. The uploaded package is published to the selected clusters, so include every cluster where the component will be installed.
+
 ## Uploading a package
 
 Use the following command to upload an operator or Cluster Plugin package to the target cluster:
@@ -49,6 +55,16 @@ violet push \
 ```
 
 Replace the placeholders with the platform address, platform administrator credentials, target cluster name, and local package path. The package is uploaded to the platform repository and becomes available for installation on the selected cluster.
+
+To authenticate with a platform token instead of a password:
+
+```bash
+violet push \
+  <package> \
+  --platform-address=<platform-access-address> \
+  --platform-token=<platform-token> \
+  --clusters=<target-cluster>
+```
 
 :::info
 For a platform-built registry, no additional registry arguments are required. `violet` relocates the images included in the package into the platform registry so the operator or Cluster Plugin can be installed without pulling those images from their original registries.
@@ -65,7 +81,7 @@ violet push \
   --platform-username=<platform-admin> \
   --platform-password=<platform-admin-password> \
   --clusters=<target-cluster> \
-  --dst-repo=<external-registry-address> \
+  --dest-repo=<external-registry-address> \
   --username=<registry-username> \
   --password=<registry-password>
 ```
@@ -83,6 +99,7 @@ set -euo pipefail
 PLATFORM_ADDRESS=https://<platform-access-address>
 PLATFORM_ADMIN_USER=<platform-admin>
 PLATFORM_ADMIN_PASSWORD=<platform-admin-password>
+# Comma-separated list of target clusters.
 CLUSTER=<target-cluster>
 
 PACKAGES=(
@@ -93,7 +110,7 @@ PACKAGES=(
 VIOLET_EXTRA_ARGS=()
 # Uncomment and set these values when the target cluster uses an external registry.
 # VIOLET_EXTRA_ARGS+=(
-#   --dst-repo=<external-registry-address>
+#   --dest-repo=<external-registry-address>
 #   --username=<registry-username>
 #   --password=<registry-password>
 # )

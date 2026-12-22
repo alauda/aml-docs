@@ -6,6 +6,10 @@ category: howto
 
 ## Introduction
 
+:::warning
+**Known issue ECO-2011:** in Alauda AI Platform 2.10.0 Fast, rate limiting by the token and cached-token dimensions on the AI Gateway does not enforce, so requests that exceed the token budget are not rejected. Use request-count (RPM) based rate limiting (`rateLimits` / `BackendTrafficPolicy` request limits) or MaaS subscription allocations instead. See [Release notes](../../overview/release_notes.mdx).
+:::
+
 Agent Router can rate-limit by **token usage** rather than request count, and track a separate budget for each caller based on identity. This prevents a single consumer or a runaway agent from exhausting a shared model budget, and it lets you offer per-user, per-department, and per-tier token quotas on one gateway.
 
 A token quota combines three pieces:
@@ -135,6 +139,9 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
 
     ```yaml
     cel: "input_tokens + uint(double(output_tokens) * 1.5)"
+    ```
+
+    ```yaml
     cel: "input_tokens + cached_input_tokens / 10u + output_tokens * 6u"
     ```
     :::
@@ -199,6 +206,10 @@ The steps above throttle **requests** per caller: the budget lives in a `Backend
 
 :::warning
 `QuotaPolicy` counting needs a dedicated quota rate-limit service, and Alauda AI Platform does not deploy it: `ai-gateway-controller` serves quota config over xDS on port `18002` and points an `ai_gateway_ratelimit_cluster` at `envoy-ai-gateway-ratelimit.envoy-gateway-system:8081`, a Service that nothing creates. The `envoy-ratelimit` and Redis that the platform does ship belong to the MaaS gateway — a separate control plane in the MaaS tenant namespace that serves `BackendTrafficPolicy` rules such as the one above, not this quota xDS channel. Until you deploy the service yourself (next subsection), a `QuotaPolicy` reports `Accepted=True` while requests beyond the quota still return `200`, because the quota filter fails open when its service is unreachable.
+:::
+
+:::note
+**Known issue ECO-2043:** per-model `QuotaPolicy` rate limiting is listed as not taking effect in this release. The known issue was observed without the self-built quota service. After you deploy the service as described below, verify with a short test that the policy actually rejects over-quota requests before relying on it; use caller-based quotas if it does not. See [Release notes](../../overview/release_notes.mdx).
 :::
 
 ### Deploy the quota rate-limit service

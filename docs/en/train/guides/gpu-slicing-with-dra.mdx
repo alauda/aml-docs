@@ -11,7 +11,7 @@ The classic device-plugin model hands out **whole GPUs**: a Pod asks for `nvidia
 - a **MIG partition** — a hardware-isolated fraction of the card (its own SMs and VRAM, enforced by the GPU), or
 - a **time-sliced / MPS-shared** full GPU — several Pods packed onto one card with no memory isolation.
 
-This guide requests a MIG slice through a `ResourceClaimTemplate`, then runs a supervised fine-tune inside it with Kubeflow Trainer v2. Every asset is under [`assets/dra/`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra), and the flow is exercised end-to-end by the [`c15_dra_gpu_slice.sh`](https://github.com/alauda/aml-docs/tree/master/e2e/cases/c15_dra_gpu_slice.sh) case in the repo's e2e harness.
+This guide requests a MIG slice through a `ResourceClaimTemplate`, then runs a supervised fine-tune inside it with Kubeflow Trainer v2. Every asset is under `assets/dra/`, and the flow is exercised end-to-end by the [`c15_dra_gpu_slice.sh`](https://github.com/alauda/aml-docs/tree/release-2.10/e2e/cases/c15_dra_gpu_slice.sh) case in the repo's e2e harness.
 
 ## Device plugin vs. DRA
 
@@ -89,10 +89,10 @@ kubectl get resourceslices -o yaml | grep -A20 'attributes:'
 
 ## Step 2 — Smoke-test a slice \{#step-2--smoke-test-a-slice}
 
-Before wiring DRA into a training job, prove the driver hands you a slice with [`dra-smoke-pod.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra/dra-smoke-pod.yaml). It claims one MIG slice and prints what the container sees:
+Before wiring DRA into a training job, prove the driver hands you a slice with [`dra-smoke-pod.yaml`](/train/guides/assets/dra/dra-smoke-pod.yaml). It claims one MIG slice and prints what the container sees:
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/dra
+base=https://<docs-host>/train/guides/assets/dra
 NS=my-namespace   # namespace where your Pods run
 
 # 1. A ResourceClaimTemplate for one 1g.6gb MIG slice.
@@ -128,7 +128,7 @@ kubectl -n "$NS" get resourceclaims
 
 ## Step 3 — Fine-tune inside the slice with Kubeflow Trainer v2
 
-The [`dra-sft-trainingruntime.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra/dra-sft-trainingruntime.yaml) `TrainingRuntime` is an ordinary Trainer v2 runtime with exactly **two DRA hooks** and **no `nvidia.com/*` limit**:
+The [`dra-sft-trainingruntime.yaml`](/train/guides/assets/dra/dra-sft-trainingruntime.yaml) `TrainingRuntime` is an ordinary Trainer v2 runtime with exactly **two DRA hooks** and **no `nvidia.com/*` limit**:
 
 ```yaml
 spec:
@@ -156,7 +156,7 @@ Its training script is self-contained — it builds a small causal-LM, wraps it 
 Apply the runtime and submit the job:
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/dra
+base=https://<docs-host>/train/guides/assets/dra
 NS=my-namespace
 
 # ResourceClaimTemplate (skip if you already applied it in Step 2).
@@ -189,7 +189,7 @@ DRA LoRA SFT on GPU slice: OK
 
 ## Sizing the slice / choosing a profile
 
-Change the MIG profile in the CEL selector of [`mig-slice-resourceclaimtemplate.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra/mig-slice-resourceclaimtemplate.yaml):
+Change the MIG profile in the CEL selector of [`mig-slice-resourceclaimtemplate.yaml`](/train/guides/assets/dra/mig-slice-resourceclaimtemplate.yaml):
 
 ```yaml
 selectors:
@@ -208,7 +208,7 @@ Pick the smallest profile whose memory comfortably holds your model + LoRA + opt
 
 ## No MIG? Share a full GPU by time-slicing \{#no-mig-share-a-full-gpu-by-time-slicing}
 
-If the GPU isn't MIG-capable, or you don't want to partition it, [`shared-gpu-resourceclaimtemplate.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra/shared-gpu-resourceclaimtemplate.yaml) requests a **full GPU shared by time-slicing** via an opaque `GpuConfig`:
+If the GPU isn't MIG-capable, or you don't want to partition it, [`shared-gpu-resourceclaimtemplate.yaml`](/train/guides/assets/dra/shared-gpu-resourceclaimtemplate.yaml) requests a **full GPU shared by time-slicing** via an opaque `GpuConfig`:
 
 ```yaml
 spec:
@@ -251,7 +251,7 @@ The DRA hooks live in the **Pod spec**, so anything that lets you shape a Pod ca
 - **Kubeflow Pipelines (KFP v2):** attach `resourceClaims` / `resources.claims` to a task's Pod through the [`kfp-kubernetes`](https://kfp-kubernetes.readthedocs.io/) platform config (or a pod-spec patch), so a pipeline component runs on a slice.
 - **Volcano / plain `Job` / `Pod`:** the two hooks are byte-for-byte identical to the [smoke Pod](#step-2--smoke-test-a-slice) — set `spec.resourceClaims` and the container's `resources.claims`.
 
-The [smoke Pod](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/dra/dra-smoke-pod.yaml) is the minimal template for any of these.
+The [smoke Pod](/train/guides/assets/dra/dra-smoke-pod.yaml) is the minimal template for any of these.
 
 ## Turn this into a real fine-tune \{#turn-this-into-a-real-fine-tune}
 
@@ -338,7 +338,7 @@ kubectl get resourceslices -o json \
 | Two GPU resources fight / random CUDA errors | A classic device plugin and the DRA plugin are both managing the card. See the warning above. |
 | Trainer container sees the full 24 GiB, not the slice | You applied the `shared-gpu-timeslice` (full-GPU) template, or MIG mode is off. Use the MIG template on a MIG-mode GPU for a true memory-isolated slice. |
 
-For repeatable coverage of this whole flow, the [`c15_dra_gpu_slice.sh`](https://github.com/alauda/aml-docs/tree/master/e2e/cases/c15_dra_gpu_slice.sh) case applies the template, runtime, and TrainJob, and asserts the fine-tune finishes inside the slice. It self-skips when no `gpu.nvidia.com` `ResourceSlice`s are present, so it stays green on device-plugin-only clusters.
+For repeatable coverage of this whole flow, the [`c15_dra_gpu_slice.sh`](https://github.com/alauda/aml-docs/tree/release-2.10/e2e/cases/c15_dra_gpu_slice.sh) case applies the template, runtime, and TrainJob, and asserts the fine-tune finishes inside the slice. It self-skips when no `gpu.nvidia.com` `ResourceSlice`s are present, so it stays green on device-plugin-only clusters.
 
 
 ## Run on NVIDIA GPU or Ascend NPU

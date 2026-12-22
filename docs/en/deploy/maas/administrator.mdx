@@ -14,9 +14,9 @@ In Alauda AI Platform, an inference service is an upstream candidate; it is not 
 
 1. Open the project or namespace that contains the inference service.
 2. Open the service management page.
-3. Select **Enable for MaaS** from the service actions to set `maas.alauda.io/available: "true"`.
+3. Select **Enable for MaaS** from the service actions to set the annotation `maas.alauda.io/available: "true"`.
 
-The service then becomes selectable as an upstream from **MaaS → Models → Published Models**. To remove it from future selection, set the availability label to `"false"`. A referenced service cannot be disabled until it is removed from every published model that uses it.
+The service then becomes selectable as an upstream from **MaaS → Models → Published Models**. To remove it from future selection, set the annotation value to `"false"`. A referenced service cannot be disabled until it is removed from every published model that uses it. The legacy label with the same key is still read for compatibility, but the annotation is the supported location.
 
 This action does not create or delete a `MaaSModelRef`. Published models, their client names, and their routing configuration are managed centrally from the **Published Models** page.
 
@@ -57,11 +57,13 @@ One published model can combine multiple providers or self-hosted services. For 
 
 ### How healthy upstreams are kept in rotation
 
-Retry is per-request failover: the next request starts again at the highest-priority upstream even if the previous one failed. To take a failing upstream out of the rotation across requests, MaaS uses Envoy outlier detection, which is on by default:
+Retry is per-request failover: the next request starts again at the highest-priority upstream even if the previous one failed. To take a failing upstream out of the rotation across requests, MaaS uses Envoy outlier detection (passive health checking).
 
-- A model published with **two or more upstreams** passively ejects an upstream that keeps failing. Requests go to the remaining upstreams at the same priority, then to the next priority tier. After a cooldown, or after an active probe succeeds, the upstream is put back.
-- A model published with **one upstream** fails fast instead: connection failures, resets, and per-try timeouts are reported to the caller immediately instead of being queued behind a dead backend.
-- `spec.healthCheck` on the published model replaces the default with your own thresholds, and `healthCheck.disabled: true` turns cross-request ejection off.
+- **The default is applied only when `spec.retry` is set** (or when you configure `spec.healthCheck` explicitly). A published model with neither `spec.retry` nor `spec.healthCheck` does not get automatic outlier detection.
+- **Default thresholds for multiple upstreams:** 5 consecutive `5xx` responses within 3 seconds eject the upstream for 30 seconds, with an ejection threshold of 100%. Requests go to the remaining upstreams at the same priority, then to the next priority tier.
+- **Default thresholds for a single upstream:** connection failures, resets, and per-try timeouts (local origin failures) are counted with 5 consecutive failures within 3 seconds and a 30-second ejection, with `PanicThreshold` 0; the upstream fails fast instead of queuing behind a dead backend.
+- **There is no active probe by default.** An ejected upstream is put back after the cooldown period, not after a probe succeeds.
+- `spec.healthCheck` on the published model replaces the default with your own thresholds, enables outlier detection even without `spec.retry`, and `healthCheck.disabled: true` turns cross-request ejection off.
 - The console shows each upstream's health on the published model, including which backends are currently ejected. The controller reads the eject state from each gateway replica and writes it to `status.upstreamHealth` on the `MaaSModelRef`. `HealthCheckCompatible=False` in `status.conditions` warns that the configured health check cannot work for this backend, typically an HTTP probe against a gateway-hosted backend that answers `404` to the probe path.
 
 ## Create a subscription
@@ -77,7 +79,7 @@ A subscription is the unit of model access and token quota. A user must be a sub
 7. Optionally add more quota tiers for the same model.
 8. Click **Save**.
 
-A subscription is also where a budget, a request-rate limit, and a concurrency ceiling are attached. All of them are optional and independent of each other; see [MaaS Quotas and Rate Limits](quota_and_limits.mdx). To mark a subscription as a user's default for platform-login-token calls, label it `maas.alauda.io/default-subscription`.
+A subscription is also where a budget, a request-rate limit, and a concurrency ceiling are attached. All of them are optional and independent of each other; see [MaaS Quotas and Rate Limits](quota_and_limits.mdx). To mark a subscription as a user's default for platform-login-token calls, set the label `maas.alauda.io/default-subscription: "true"` (the value must be `"true"`, case-insensitive; any other value is ignored). When a user has several default subscriptions, the highest `priority` wins, then the largest `maxLimit`, then the lexicographically smallest name.
 
 :::info
 Users can see a subscription in **My Subscriptions** only when they are included as subscribers. Add each user's username to **Subscribers** to grant access to that user. To make the subscription available to all authenticated users, add `*` as a subscriber. The `*` value is a wildcard, not a literal username; users still need a valid MaaS API key to call the models.
@@ -100,7 +102,7 @@ MaaS can optionally check model requests and responses with configured content g
 3. Enable **guardrails**.
 4. Select a failure policy:
    - **End request on guardrails failure** (`FailClosed`) rejects or ends the request when the guardrails engine cannot complete the check.
-   - **Ignore guardrails on failure** (`FailOpen`) allows the request to continue when the guardrails engine fails.
+   - **Ignore guardrails on failure** (`FailOpen`) allows the request to continue when the guardrails engine fails. This is the default when `failureMode` is not set.
 5. Save the settings.
 
 Disabling guardrails removes the data-plane integration. Guardrail settings that remain on subscriptions do not take effect while the global feature is disabled.
@@ -127,7 +129,7 @@ Guardrail configurations are not hot-reloaded. Changing or adding one restarts t
 ### Create a guardrail configuration
 
 1. On the **Guardrails** page, click **Create Config**.
-2. Enter a configuration ID using lowercase letters, numbers, and hyphens.
+2. Enter a configuration ID matching `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` (lowercase letters, numbers, and hyphens; must start and end with a letter or digit). A `builtin-` prefix is reserved and a `builtin-*` name may be at most 42 characters; any other name may be at most 16 characters. A Tenant can load at most 32 guardrail configurations.
 3. Configure the guardrail models, including model type, model name, and base URL.
 4. Add an optional API key for a guardrail model. Credentials are stored as Kubernetes Secrets and exposed to the guardrails engine through environment variables.
 5. Edit the `config.yaml` content.
@@ -167,7 +169,7 @@ The report displays:
 - Output tokens
 - Reasoning tokens
 
-Click **Export CSV** to export the filtered report. The export dialog lets you group data by subscription, user, API key, client model, upstream model, or legacy model, and group time by day or month.
+Click **Export CSV** to export the filtered report. The export dialog lets you group data by subscription, user, API key, client model, upstream model, or legacy model, and group time by total, day, or month. The cost column is included in the export; see [MaaS Pricing and Billing](pricing_and_billing.mdx).
 
 Usage data is intended for operational visibility, quota observation, and showback. It is not a billing settlement record.
 
@@ -179,7 +181,7 @@ Use the following order when a MaaS request fails or a limit appears not to work
 2. **Check access first.** A missing, expired, or revoked API key returns `401`; a caller who is not a member of the subscription or whose subscription is not ready returns `403`. Confirm the key's subscription, subscribers, and model client name.
 3. **Check the published model.** Inspect the `MaaSModelRef` phase, backend readiness, priority/weight, and `status.upstreamHealth`. A backend that is ejected or not Ready will not serve traffic even if the subscription is valid.
 4. **Check the limit's condition.** For token and request limits, inspect the subscription's `RateLimitsAccepted`, `RateLimitsInRange`, and `tokenRateLimitStatuses` conditions. For concurrency, inspect the Tenant's `ConcurrencyLimitsReady` condition. A rejected policy or missing Redis can leave a request served without the expected limit.
-5. **Check Redis and failure mode.** The gateway rate-limit service and the concurrency limiter use Redis. If Redis or the rate-limit service is unavailable, `gateway.rateLimit.failureMode=Allow` serves requests without the affected limit; `Deny` returns `500`. This is different from an exhausted quota, which returns `429`, or an allocation rejection, which returns `403`.
+5. **Check Redis and failure mode.** The gateway rate-limit service and the concurrency limiter use Redis. If Redis or the rate-limit service is unavailable, `gateway.rateLimit.failureMode=Allow` serves requests without the affected limit; `Deny` returns `500` (for concurrency, `error.code=concurrency_unavailable`). This is different from a rate limit rejection or concurrency limit rejection, which return `429`, or an allocation rejection, which returns `403` with an `error.code` such as `insufficient_quota`.
 6. **Check the guardrail path.** Guardrails must be enabled on the Tenant, the selected built-in or custom configuration must be added to the Tenant, and the subscription model must reference it. A configuration change restarts the engine; check the Guardrails page and the engine/shim Pods before testing a request.
 
 Useful inspection commands:

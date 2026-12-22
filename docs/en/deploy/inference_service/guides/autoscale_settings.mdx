@@ -68,7 +68,7 @@ In the `spec.predictor` field of the `InferenceService`, set the `minReplicas` p
   spec:
     predictor:
       minReplicas: 0
-      ...
+      # ... other predictor fields ...
   ```
 
 #### Platform-wide Disable of Scale to Zero
@@ -120,7 +120,7 @@ spec:
   predictor:
     annotations:
       autoscaling.knative.dev/scale-to-zero-pod-retention-period: "1m5s"
-    ...
+    # ... other predictor fields ...
 ```
 
 **Method 2: Using a Global `ConfigMap`**
@@ -205,7 +205,7 @@ You can choose to configure this for a single service or modify the global Confi
       scaleTarget: 200
       scaleMetric: concurrency
       containerConcurrency: 50
-      ...
+      # ... other fields ...
   ```
 
 **Method 2: Using a Global `ConfigMap`**
@@ -275,7 +275,7 @@ spec:
   predictor:
     scaleTarget: 150
     scaleMetric: rps
-    ...
+    # ... other fields ...
 ```
 
 **Method 2: Using a Global ConfigMap**

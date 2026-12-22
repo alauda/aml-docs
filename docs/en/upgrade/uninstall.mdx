@@ -6,7 +6,7 @@ weight: 40
 
 This document guides you through the complete uninstallation of Alauda AI Platform and its related components from your cluster.
 
-In Alauda AI Platform 2.9, components are installed and managed by Alauda AI Platform through the cluster-scoped `default` `AmlCluster` instance. Uninstall the components first, then the Alauda AI Platform core, following the order in this document. Uninstalling Alauda AI Platform and its Operators does not automatically remove custom resources or CRDs; review [General notes](#general-notes) before proceeding.
+In Alauda AI Platform 2.10, components are installed and managed by Alauda AI Platform through the cluster-scoped `default` `AmlCluster` instance. Uninstall the components first, then the Alauda AI Platform core, following the order in this document. Uninstalling Alauda AI Platform and its Operators does not automatically remove custom resources or CRDs; review [General notes](#general-notes) before proceeding.
 
 :::warning
 Before uninstalling, back up all important data and models. Data-related resources may remain after uninstallation, and deleting them can permanently delete the associated data. Review [Data remaining after uninstallation](#data-remaining-after-uninstallation) before deleting any resource.
@@ -17,7 +17,7 @@ Before uninstalling, back up all important data and models. Data-related resourc
 | Component category | How to uninstall |
 |:--|:--|
 | Components with `Managed` state in the `default` `AmlCluster` (e.g. `authorino`, `lws`, `kserve`) | Set `managementState` to `Removed` |
-| Components with `SharedManaged` state (e.g. `envoyGateway`, `postgres`, `redis`) | Set `managementState` to `Unmanaged`, then uninstall the Operator in OperatorHub |
+| Components with `SharedManaged` state (e.g. `envoyGateway`, `postgres`, `redis`, `cnpg`, `knativeServing`) | Set `managementState` to `Unmanaged`, then uninstall the Operator in OperatorHub |
 | Components not managed by the `AmlCluster` | Uninstall in OperatorHub, or in Cluster Plugins if installed as a Cluster Plugin |
 | Alauda AI Platform core | Delete the `default` `AmlCluster` instance, then uninstall the Alauda AI Platform Operator in OperatorHub |
 
@@ -38,7 +38,7 @@ spec:
 
 ### SharedManaged components: set to `Unmanaged`, then uninstall in OperatorHub
 
-Components with the `SharedManaged` state (`envoyGateway`, `postgres`, `redis`) do not support the `Removed` value. Set their `managementState` to `Unmanaged` first, then uninstall the corresponding Operator in OperatorHub.
+Components with the `SharedManaged` state (`envoyGateway`, `postgres`, `redis`, `cnpg`, `knativeServing`) do not support the `Removed` value; the `AmlCluster` CRD rejects it. Set their `managementState` to `Unmanaged` first, then uninstall the corresponding Operator in OperatorHub. Never set a `SharedManaged` component to `Removed`.
 
 For example, to uninstall PostgreSQL:
 
@@ -48,6 +48,8 @@ spec:
     postgres:
       managementState: Unmanaged
 ```
+
+Before uninstalling the **CloudNativePG** Operator (`cnpg`), handle the resources that depend on it: Model Catalog and Model Registry each run a CloudNativePG `Cluster` in the `aml-model-registries` namespace. Set `cnpg` to `Unmanaged` and keep the Operator until those clusters are no longer needed, or delete the `Cluster` resources first. Keep the `knativeServing` Operator (`knativeServing`) until no inference workload depends on Knative Serving.
 
 Then, in **Administrator** view:
 
@@ -97,7 +99,17 @@ Verify that the **Alauda AI Platform** tile changes from `Installed` to `Not Ins
 ## Data remaining after uninstallation \{#data-remaining-after-uninstallation}
 
 :::warning
-After Alauda AI Platform is uninstalled, data-related resources remain in the `kubeflow` and `aml-maas` namespaces. Deleting these resources can cause data loss. Review the resources before deleting them, and delete them only if you are certain the data is no longer needed.
+After Alauda AI Platform is uninstalled, data-related resources remain in the `kubeflow`, `aml-maas`, and `aml-model-registries` namespaces, and shared Operators remain in `cnpg-system` when CloudNativePG was installed. Deleting these resources can cause data loss. Review the resources before deleting them, and delete them only if you are certain the data is no longer needed.
+
+In particular, the Model Catalog and Model Registry databases are CloudNativePG `Cluster` resources with their PVCs and Secrets in `aml-model-registries` (for example the `model-catalog-postgres-password` Secret and the Model Registry database Secret). Check them with:
+
+```bash
+kubectl get clusters.postgresql.cnpg.io,pvc,secret -n aml-model-registries
+kubectl get clusters.postgresql.cnpg.io -A
+kubectl get pods -n cnpg-system
+```
+
+Uninstalling the CloudNativePG Operator does not delete these `Cluster` resources, their PVCs, or their data.
 :::
 
 ## General notes \{#general-notes}
