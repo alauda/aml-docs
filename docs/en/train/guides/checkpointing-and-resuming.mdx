@@ -58,10 +58,10 @@ The access mode depends only on how many trainer pods write at once:
 This does not hold for `local-storage` / `topolvm` / `hostPath`, which are physically pinned to one node.
 :::
 
-Apply the PVC ([`checkpoint-pvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/checkpoint-pvc.yaml)):
+Apply the PVC ([`checkpoint-pvc.yaml`](/train/guides/assets/checkpointing/checkpoint-pvc.yaml)):
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/checkpointing
+base=https://<docs-host>/train/guides/assets/checkpointing
 NS=my-namespace   # edit to your namespace
 
 curl -fsSL $base/checkpoint-pvc.yaml | sed "s/<your-namespace>/$NS/" | kubectl apply -f -
@@ -71,7 +71,7 @@ Size it for `checkpoint size x save_total_limit`, plus headroom. Full-weight che
 
 ## Make the runtime checkpoint-aware
 
-[`checkpoint-trainingruntime.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/checkpoint-trainingruntime.yaml) is a runnable `TrainingRuntime` with the whole pattern wired up. The load-bearing parts:
+[`checkpoint-trainingruntime.yaml`](/train/guides/assets/checkpointing/checkpoint-trainingruntime.yaml) is a runnable `TrainingRuntime` with the whole pattern wired up. The load-bearing parts:
 
 ```yaml
 spec:
@@ -134,7 +134,7 @@ curl -fsSL $base/checkpoint-trainingruntime.yaml | sed "s/<your-namespace>/$NS/"
 
 ## Submit a resumable TrainJob
 
-[`trainjob-resume.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/trainjob-resume.yaml) mounts the checkpoint PVC through `podTemplateOverrides`, so one shared runtime can serve many runs that each checkpoint somewhere different:
+[`trainjob-resume.yaml`](/train/guides/assets/checkpointing/trainjob-resume.yaml) mounts the checkpoint PVC through `podTemplateOverrides`, so one shared runtime can serve many runs that each checkpoint somewhere different:
 
 ```yaml
 spec:

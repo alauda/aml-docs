@@ -40,7 +40,7 @@ Each daily run adds one row to the MLflow experiment. Because the training and e
 
 | Requirement | Details |
 |---|---|
-| Alauda AI 2.5 or later | Kubeflow Pipelines, MLflow (with **Model Registry** artifact store configured), TrustyAI, KServe all installed. |
+| Alauda AI Platform 2.10 (or 2.5 and later) | Kubeflow Pipelines, MLflow (with **Model Registry** artifact store configured), TrustyAI, KServe all installed. |
 | A pre-built pipeline runtime image | The four KFP components below use `docker.io/alaudadockerhub/finetune-pipeline-runtime-cu126-amd64:v0.1.0` (linux/amd64). It bakes in the full CUDA / HF / trl / MLflow / KServe / kubernetes stack so no `pip install` runs at pod start — the same shape works on air-gapped clusters once you mirror the image into your internal registry. See [Bake a custom image](#bake-a-custom-image) below to derive your own, and [Training Runtime Images](./training-runtimes.mdx) for the source Containerfile catalog. |
 | MLflow artifact store | S3-compatible object storage configured in the MLflow plugin. `mlflow.transformers.log_model()` needs this to persist model files that KServe can pull back later. See the **High availability and storage** section of [MLflow install](../components/mlflow/install.mdx#storage). |
 | A namespace `finetune` with the MLflow label | `mlflow-enabled=true` on the namespace so it appears as a workspace. |
@@ -533,7 +533,7 @@ Upload from a machine that can reach the S3 endpoint — typically a Workbench i
 **With `mc` (interactive / one-liner):**
 
 ```bash
-mc alias set seaweedfs http://seaweedfs.mlops-demo-e2e:8333 <ACCESS_KEY> <SECRET_KEY>
+mc alias set seaweedfs http://seaweedfs.<namespace>:8333 <ACCESS_KEY> <SECRET_KEY>
 mc mb --ignore-existing seaweedfs/mlops-datasets
 mc cp alpaca.jsonl seaweedfs/mlops-datasets/alpaca/alpaca.jsonl
 ```
@@ -545,7 +545,7 @@ import boto3
 
 s3 = boto3.client(
     "s3",
-    endpoint_url="http://seaweedfs.mlops-demo-e2e:8333",
+    endpoint_url="http://seaweedfs.<namespace>:8333",
     aws_access_key_id="<ACCESS_KEY>",
     aws_secret_access_key="<SECRET_KEY>",
 )
@@ -565,7 +565,7 @@ Then create a Secret with the S3 credentials and inject it into `fine_tune` alon
 kubectl -n finetune create secret generic mlflow-s3 \
   --from-literal=AWS_ACCESS_KEY_ID=<key> \
   --from-literal=AWS_SECRET_ACCESS_KEY=<secret> \
-  --from-literal=MLFLOW_S3_ENDPOINT_URL=http://seaweedfs.mlops-demo-e2e:8333
+  --from-literal=MLFLOW_S3_ENDPOINT_URL=http://seaweedfs.<namespace>:8333
 ```
 
 Add the following to the pipeline function (right next to the existing `use_secret_as_env` block that mounts the MLflow token):

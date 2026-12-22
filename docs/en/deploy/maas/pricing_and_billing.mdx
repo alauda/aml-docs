@@ -23,23 +23,30 @@ Each usage row is priced by looking for the subscription override first, then th
 
 A usage row is charged once: the report shows one amount, computed from whichever of the two levels applies, and not a separate cost column and charge column. The unit price is the platform's own cost basis for a backend, and an override is the negotiated price for a tenant.
 
-Both levels are expressed as prices per million tokens, with a separate rate for each token class:
+In the Console, the **Unit Price** editor shows prices **per million tokens** and converts them to per-token values when it saves the CR (a displayed price of `2.50` per million tokens is stored as `0.0000025`). In the CR and in YAML, every `per*Token` field is a **price per token**, written as a plain decimal string such as `"0.0000025"` — never as a per-million value. A price is a list of revisions wrapped in `currency` and `rates`:
 
 ```yaml
 pricing:
-  version: team-a-q4
-  effectiveFrom: '2026-10-01T00:00:00Z'
-  perInputToken: '2.50'
-  perCachedToken: '0.50'
-  perOutputToken: '10.00'
-  perReasoningToken: '10.00'
-  # Needed whenever perCachedToken is set: declares whether the cached tokens
-  # are already included in the input tokens the upstream reports.
-  cachedIsSubsetOfInput: true
+  currency: CNY
+  rates:
+    - version: team-a-q4
+      effectiveFrom: '2026-10-01T00:00:00Z'
+      perInputToken: '0.0000025'
+      perCachedToken: '0.0000005'
+      perOutputToken: '0.00001'
+      # Needed whenever perCachedToken is set: declares whether the cached tokens
+      # are already included in the input tokens the upstream reports.
+      cachedIsSubsetOfInput: true
+      # Reasoning tokens are already counted in output tokens. perReasoningToken is an
+      # increment charged on top of perOutputToken, not a full price: set '0' unless
+      # reasoning tokens cost more than output tokens.
+      perReasoningToken: '0'
 ```
 
-- **`version`** identifies the revision. It must be unique within one price key, and it cannot be reused even after the model is deleted and recreated with the same name.
-- **`effectiveFrom`** schedules the revision. Future-dated revisions are accepted, so you can pre-announce a price change; usage is priced at the revision in effect for the hour the usage happened, not at the current price. A subscription override may not start earlier than the next whole hour.
+- **`currency`** is the ISO 4217 code the rates are denominated in (for example `CNY` or `USD`). It must match the platform currency (`spec.values.maas.pricing.currency`).
+- **`rates[].version`** identifies the revision. It must be unique within one price key, and it cannot be reused even after the model is deleted and recreated with the same name.
+- **`rates[].effectiveFrom`** schedules the revision and must fall on a whole hour in UTC (for example `2026-10-01T00:00:00Z`). Future-dated revisions are accepted, so you can pre-announce a price change; usage is priced at the revision in effect for the hour the usage happened, not at the current price. A revision that is added or edited after an earlier revision has taken effect must start in the future. A subscription override may not start earlier than the next whole hour.
+- **`perReasoningToken`** is an increment on top of `perOutputToken`. Reasoning tokens are a subset of output tokens, so setting it to the full output price bills reasoning twice; set it to `'0'` when reasoning is billed at the output rate. Leaving it out draws an admission warning; set it explicitly to confirm the choice.
 - **Amounts are exact decimals** and are never rounded. The currency is the platform currency; changing `pricing.currency` after the first price exists is not supported.
 
 ## How usage is priced
@@ -51,15 +58,15 @@ pricing:
 
 ## What the usage report shows
 
-The administrator report (**MaaS** > **Report**) adds amounts to the token columns:
+The administrator report (**MaaS** > **Report**) adds an amount to the token columns:
 
-| Column            | Meaning                                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| Amount / currency | The charge computed from the applied price revision.                                               |
-| Price version     | The revision the rate came from, so a report can be traced back to the price that produced it.     |
-| Unpriced tokens   | Tokens that no revision priced, because the model or the answering backend had no price in effect. |
+| Column / view                  | Where it appears                                                    | Meaning                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Amount / currency (`cost`)     | Console report list (one combined column)                           | The charge computed from the applied price revision.                                               |
+| Price version                  | CSV/JSON export only                                                | The revision the rate came from, so a report can be traced back to the price that produced it.     |
+| Unpriced tokens                | Allocation view and report API (`unpricedTokens`)                   | Tokens that no revision priced, because the model or the answering backend had no price in effect. |
 
-Group the report by client model, upstream model, subscription, user, or API key, and group time by hour, day, billing period, or month. Tenant-scoped groups are visible only within the tenant; platform administrators can select all tenants' subscriptions instead of only those in their own scope.
+The Console report can group by client model, upstream model, subscription, user, or API key, and the Console export dialog offers time grouping by **total**, **day**, or **month**. The report API additionally supports grouping time by `hour` and `billing_period`; `hour` queries are bounded by the platform `hourWindowDays` setting (default 2 days). Reports compute hours in the platform billing time zone. Tenant-scoped groups are visible only within the tenant; platform administrators can select all tenants' subscriptions instead of only those in their own scope.
 
 :::info
 Amounts are calculated from the platform's price book and are meant for chargeback, showback, and quota decisions. They are not an invoice: taxes, discounts, and settlement are outside Alauda AI Platform.

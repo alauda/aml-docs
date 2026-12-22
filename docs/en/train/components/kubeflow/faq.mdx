@@ -26,8 +26,10 @@ Steps:
 - **Locate the `KubeflowBase` CR** for the kfbase-operator install in the operator-instance namespace:
 
   ```shell
-  kubectl get kubeflowbase -A
+  kubectl get kubeflowbase -n <operator-namespace>
   ```
+
+  On a shared or large cluster, scope the query to the operator namespace instead of listing all namespaces with `-A`.
 
 - **Edit the `KubeflowBase` CR**. Set all five fields directly under `spec`, not under `spec.global`. The following example uses an alternative login address for the same Dex instance:
 
@@ -101,7 +103,7 @@ data:
 kind: ConfigMap
 metadata:
   name: kfp-launcher
-  namespace: wy-testns
+  namespace: <namespace> # the namespace of your pipelines
 ```
 
 For example, you should setup below values in this configmap to point to your own S3/MinIO storage

@@ -4,12 +4,12 @@ weight: 50
 
 # Monitor Dashboard Stuck at Loading
 
-When Alauda AI Platform is deployed on ACP 4.2.0, changes to the default security policies in ACP may cause monitoring data to be unavailable on the monitoring details page of inference services created by Alauda AI Platform. This issue will be fixed in a future ACP release.
+When Alauda AI Platform is deployed on ACP 4.2.x (observed on ACP 4.2.0), changes to the default security policies in ACP may cause monitoring data to be unavailable on the monitoring details page of inference services created by Alauda AI Platform. This issue is fixed in later ACP releases; upgrade ACP if your version is affected.
 
 As a temporary workaround, perform the following steps in the corresponding workload cluster:
 
 ```bash
-kubectl edit clusterroles warlock -n cpass-system
+kubectl edit clusterrole warlock
 ```
 
 Add the following rule:

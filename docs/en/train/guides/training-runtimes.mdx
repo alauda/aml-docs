@@ -39,10 +39,10 @@ docker pull alaudadockerhub/torch2.6-cu126-amd64:v0.1.0
 
 ## Apply a TrainingRuntime
 
-Ready-to-apply YAMLs live in [`assets/training-runtimes/`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/training-runtimes). Each YAML pins `:v0.1.0`; override the tag to track a different release. The YAMLs default to a Kubeflow `Profile` namespace — change `metadata.namespace` to the namespace where you submit jobs.
+Ready-to-apply YAMLs live in `assets/training-runtimes/` (`/train/guides/assets/training-runtimes/` on the documentation site). Each YAML pins `:v0.1.0`; override the tag to track a different release. The YAMLs default to a Kubeflow `Profile` namespace — change `metadata.namespace` to the namespace where you submit jobs.
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/training-runtimes
+base=https://<docs-host>/train/guides/assets/training-runtimes
 # NVIDIA GPU
 kubectl apply -f $base/torch2.6-cu126-amd64-trainingruntime.yaml
 kubectl apply -f $base/llamafactory0.9-cu126-amd64-trainingruntime.yaml

@@ -148,7 +148,7 @@ Create a run of `parse_and_chunk` and set:
 | `input_path` | `input/pdfs` | Relative to the mount |
 | `ray_image` | `<registry>/mlops/docling-ray:<tag>` | Ray + Docling, already in the cluster |
 | `namespace` | `my-pipeline-namespace` | Same namespace as the run, PVC, and Secret |
-| `s3_endpoint` | `http://seaweedfs.mlops-demo-e2e:8333` | Include the scheme |
+| `s3_endpoint` | `http://seaweedfs.<namespace>:8333` | Include the scheme |
 | `s3_bucket` | `rag-chunks` | Created on first write if missing |
 | `s3_prefix` | `chunks` | One `<stem>.jsonl` per PDF |
 | `s3_secret_name` | `minio-secret` | Keys: `access_key`, `secret_key` |
@@ -228,7 +228,7 @@ the Workbench Docling guide points at for thousands of files; you do not write
 this script yourself when you use the component.
 
 A CPU-only smoke of that actor-pool shape (no Docling, no PDF PVC) is
-[`assets/ray-data-pipelines/rayjob-smoke.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/ray-data-pipelines/rayjob-smoke.yaml).
+[`assets/ray-data-pipelines/rayjob-smoke.yaml`](/train/guides/assets/ray-data-pipelines/rayjob-smoke.yaml).
 
 ## Troubleshooting \{#troubleshooting}
 

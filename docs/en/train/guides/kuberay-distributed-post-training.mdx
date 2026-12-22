@@ -24,12 +24,12 @@ All four algorithms share the same `RayCluster` topology, container image, and R
 
 | Method | Algorithm & backend | Ray distribution pattern | Data format | Output artifact | Manifest |
 | --- | --- | --- | --- | --- | --- |
-| **SFT** | `training_hub.sft` (`instructlab-training`, FSDP) | 1 pinned Ray task per worker node invoking internal `torchrun` across `N x G` GPUs | Chat JSONL (`messages`) | Full model checkpoint | [`rayjob-sft.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-sft.yaml) |
-| **OSFT** | `training_hub.osft` (`mini-trainer`, FSDP) | 1 pinned Ray task per worker node invoking internal `torchrun` across `N x G` GPUs | Chat JSONL (`messages`) | Full model checkpoint (continual adaptation) | [`rayjob-osft.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-osft.yaml) |
-| **LoRA / QLoRA** | `training_hub.lora_sft` (`unsloth` / `peft` + optional 4-bit `bitsandbytes`, DDP) | 1 pinned Ray task per worker node launching `torchrun` with `run_lora_worker.py` across `N x G` GPUs | Chat JSONL (`messages`) | LoRA adapter checkpoint | [`rayjob-lora.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-lora.yaml) |
-| **GRPO (RLVR)** | `training_hub.lora_grpo(..., backend="verl")` (vLLM rollouts + FSDP actor) | Native Ray scheduling via `verl.trainer.main_ppo` (`RAY_ADDRESS=auto`) across `N x G` GPUs | Verifiable-reward JSONL (`problem`, `answer`) | LoRA adapter (`lora_r > 0`) or full policy checkpoint (`lora_r = 0`) | [`rayjob-grpo.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-grpo.yaml) |
+| **SFT** | `training_hub.sft` (`instructlab-training`, FSDP) | 1 pinned Ray task per worker node invoking internal `torchrun` across `N x G` GPUs | Chat JSONL (`messages`) | Full model checkpoint | [`rayjob-sft.yaml`](/train/guides/assets/kuberay-post-training/rayjob-sft.yaml) |
+| **OSFT** | `training_hub.osft` (`mini-trainer`, FSDP) | 1 pinned Ray task per worker node invoking internal `torchrun` across `N x G` GPUs | Chat JSONL (`messages`) | Full model checkpoint (continual adaptation) | [`rayjob-osft.yaml`](/train/guides/assets/kuberay-post-training/rayjob-osft.yaml) |
+| **LoRA / QLoRA** | `training_hub.lora_sft` (`unsloth` / `peft` + optional 4-bit `bitsandbytes`, DDP) | 1 pinned Ray task per worker node launching `torchrun` with `run_lora_worker.py` across `N x G` GPUs | Chat JSONL (`messages`) | LoRA adapter checkpoint | [`rayjob-lora.yaml`](/train/guides/assets/kuberay-post-training/rayjob-lora.yaml) |
+| **GRPO (RLVR)** | `training_hub.lora_grpo(..., backend="verl")` (vLLM rollouts + FSDP actor) | Native Ray scheduling via `verl.trainer.main_ppo` (`RAY_ADDRESS=auto`) across `N x G` GPUs | Verifiable-reward JSONL (`problem`, `answer`) | LoRA adapter (`lora_r > 0`) or full policy checkpoint (`lora_r = 0`) | [`rayjob-grpo.yaml`](/train/guides/assets/kuberay-post-training/rayjob-grpo.yaml) |
 
-The reusable manifests, `Containerfile`, and Python scripts live in [`assets/kuberay-post-training/`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/kuberay-post-training).
+The reusable manifests, `Containerfile`, and Python scripts live in `assets/kuberay-post-training/`.
 
 ## Prerequisites \{#prerequisites}
 
@@ -53,8 +53,8 @@ Download the guide assets into your working directory or Workbench terminal:
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/alauda/aml-docs.git
 git -C aml-docs sparse-checkout set --no-cone \
-  /docs/en/train/guides/assets/kuberay-post-training/
-cd aml-docs/docs/en/train/guides/assets/kuberay-post-training
+  /docs/public/train/guides/assets/kuberay-post-training/
+cd aml-docs/docs/public/train/guides/assets/kuberay-post-training
 ```
 
 Create the namespace and apply the RWX PVC (`storage-pvc.yaml`) after replacing `<your-namespace>` and `<rwx-storage-class>` with a `ReadWriteMany` storage class from `kubectl get storageclass`:
@@ -105,7 +105,7 @@ Keep `ckpt_output_dir` on the shared RWX PVC for all four methods. For GRPO, `tr
 
 ## Step 2: Build and push the Ray post-training image \{#build-image}
 
-Build the container image from [`Containerfile`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/Containerfile). Mirror the NVIDIA PyTorch base image into your approved registry and keep the installed `ray` version (`2.44.1`) aligned with `spec.rayClusterSpec.rayVersion` in the `RayJob` manifests (`verl` requires `ray[default]>=2.41.0`):
+Build the container image from [`Containerfile`](/train/guides/assets/kuberay-post-training/Containerfile). Mirror the NVIDIA PyTorch base image into your approved registry and keep the installed `ray` version (`2.44.1`) aligned with `spec.rayClusterSpec.rayVersion` in the `RayJob` manifests (`verl` requires `ray[default]>=2.41.0`):
 
 ```bash
 export REGISTRY=<approved-registry>
@@ -121,15 +121,15 @@ nerdctl push "$RAY_POST_TRAIN_IMAGE"
 The image bundles:
 
 - `ray[default]==2.44.1` and `training-hub[lora,grpo-verl]` with `vllm` (removing the stray `attr` dependency so `attrs.attr` stays intact for Ray and `aiohttp`).
-- [`run_ray_post_training.py`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/run_ray_post_training.py) — unified `RayJob` driver supporting `--method sft | osft | lora | grpo`.
-- [`run_lora_worker.py`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/run_lora_worker.py) — per-rank worker invoked by `torchrun` for distributed LoRA / QLoRA.
+- [`run_ray_post_training.py`](/train/guides/assets/kuberay-post-training/run_ray_post_training.py) — unified `RayJob` driver supporting `--method sft | osft | lora | grpo`.
+- [`run_lora_worker.py`](/train/guides/assets/kuberay-post-training/run_lora_worker.py) — per-rank worker invoked by `torchrun` for distributed LoRA / QLoRA.
 - A non-root `ray` user (UID `1000`, GID `1000`) compatible with restricted Pod Security Admission (PSA).
 
 ## Step 3: Run distributed SFT with RayJob \{#run-sft}
 
 In `--method sft` mode, `run_ray_post_training.py` waits until `--nnodes` alive GPU worker pods join the `RayCluster`, chooses worker node 0's `NodeManagerAddress` as `rdzv_endpoint`, and pins one full-node Ray GPU task (`num_gpus=gpus_per_node`) onto each worker pod using `NodeAffinitySchedulingStrategy`. Each worker task calls `training_hub.sft(...)` with matching `nproc_per_node`, `nnodes`, `node_rank`, `rdzv_id`, and `rdzv_endpoint`, launching FSDP training across all GPUs.
 
-Submit [`rayjob-sft.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-sft.yaml):
+Submit [`rayjob-sft.yaml`](/train/guides/assets/kuberay-post-training/rayjob-sft.yaml):
 
 ```bash
 sed -e "s|<your-namespace>|$NAMESPACE|g" \
@@ -146,7 +146,7 @@ Key flags in `rayjob-sft.yaml`:
 
 Use **OSFT** (Orthogonal Subspace Fine-Tuning) when adapting an already instruction-tuned model to a new domain while preserving existing capabilities without replay data. It uses the same per-node Ray pinning pattern as SFT, calling `training_hub.osft(...)` (`mini-trainer` FSDP backend).
 
-Submit [`rayjob-osft.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-osft.yaml):
+Submit [`rayjob-osft.yaml`](/train/guides/assets/kuberay-post-training/rayjob-osft.yaml):
 
 ```bash
 sed -e "s|<your-namespace>|$NAMESPACE|g" \
@@ -165,7 +165,7 @@ Key OSFT flags:
 
 To satisfy that mapping cleanly on multi-GPU Ray workers, `--method lora` pins one full-node Ray GPU task (`num_gpus=gpus_per_node`) onto each worker pod so all local GPUs remain visible in `CUDA_VISIBLE_DEVICES`, then launches `python3 -m torch.distributed.run` (`torchrun`) across nodes to execute `run_lora_worker.py`.
 
-Submit [`rayjob-lora.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-lora.yaml) for 16-bit distributed LoRA:
+Submit [`rayjob-lora.yaml`](/train/guides/assets/kuberay-post-training/rayjob-lora.yaml) for 16-bit distributed LoRA:
 
 ```bash
 sed -e "s|<your-namespace>|$NAMESPACE|g" \
@@ -184,7 +184,7 @@ Unlike SFT/OSFT/LoRA, `verl` is natively built on Ray. When `rayjob-grpo.yaml` r
 2. It calls `training_hub.lora_grpo(..., backend="verl", n_gpus=gpus_per_node, nnodes=nnodes)`.
 3. `verl.trainer.main_ppo` connects to the KubeRay cluster automatically and schedules vLLM rollout engines and FSDP actor workers across all `nnodes x gpus_per_node` worker GPUs.
 
-Submit [`rayjob-grpo.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/kuberay-post-training/rayjob-grpo.yaml):
+Submit [`rayjob-grpo.yaml`](/train/guides/assets/kuberay-post-training/rayjob-grpo.yaml):
 
 ```bash
 sed -e "s|<your-namespace>|$NAMESPACE|g" \

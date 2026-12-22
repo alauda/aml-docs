@@ -106,7 +106,7 @@ spec:
         requests:
           cpu: '2'
           memory: 4Gi
-      runtime: aml-vllm-0.11.2-cpu
+      runtime: aml-vllm-0.23.0-cpu
       storageUri: s3://models/Qwen2.5-0.5B-Instruct
     securityContext:
       seccompProfile:
@@ -114,9 +114,7 @@ spec:
     serviceAccountName: sa-models
 ```
 
-Replace the runtime with an installed `ClusterServingRuntime`. The
-`storageUri` must point to the model directory in the S3 bucket, and the
-ServiceAccount must be able to read the Secret.
+Alauda AI Platform 2.10 ships `aml-vllm-0.23.0-cpu` and `aml-vllm-0.23.0-cuda-13.0` as built-in runtimes. Replace the runtime with an installed `ClusterServingRuntime` from your cluster (`kubectl get clusterservingruntimes`). The `storageUri` must point to the model directory in the S3 bucket, and the ServiceAccount must be able to read the Secret.
 
 ## Using OCI containers for model storage
 
@@ -202,7 +200,7 @@ spec:
         requests:
           cpu: '2'
           memory: 4Gi
-      runtime: aml-vllm-0.11.2-cpu
+      runtime: aml-vllm-0.23.0-cpu
       storageUri: pvc://model-pvc/models/Qwen2.5-0.5B-Instruct
     securityContext:
       seccompProfile:

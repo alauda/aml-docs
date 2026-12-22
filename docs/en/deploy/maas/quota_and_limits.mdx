@@ -39,7 +39,7 @@ spec:
 - **`unit: Tokens`** counts every token of every request, priced or not. **`unit: Amount`** counts the money the usage report computes, so it can only be used with models that have a price in effect; a member cannot call a model that has an unpriced upstream for this subscription.
 - **`validFrom`** must be a whole hour in UTC. Before it, requests are rejected. **`validUntil`** is optional; from that time on, requests are rejected. To extend an allocation, move `validUntil` only; the same total keeps being consumed. To start a fresh period, move `validFrom` and set a new `total`; the previous period's usage stays in the report.
 - **`reset: BillingPeriod`** recomputes the budget at the start of every calendar month in the platform billing time zone, capped by `validUntil`. **`reset: None`** gives one budget for the entire validity period.
-- **Caveat on rate limits and large totals.** One gateway rate-limit window cannot express more than 4,294,967,295 units. A `tokenRateLimits` entry above that is applied as 4,294,967,295 and flagged on the subscription with `RateLimitsInRange=False`; use an allocation for anything larger.
+- **Caveat on rate limits and large totals.** One gateway rate-limit window cannot express more than 4,294,967,295 units. Creating or modifying a subscription with a `tokenRateLimits` value above that is rejected by admission with HTTP `422`. A subscription that already held such a value before the check existed stays valid, is enforced at 4,294,967,295, and is flagged with `RateLimitsInRange=False`; use an allocation for anything larger.
 
 Allocation usage is measured from the usage warehouse when the request is authorized, so what a caller has consumed is exactly what the report shows. Verdicts are cached per subscription and member for `controller.auth.allocationCacheTTL` seconds (default 10), which is also how long a caller can overspend past an exhausted allocation.
 
@@ -77,6 +77,7 @@ spec:
 - `per: User` (default) counts all of one person's API keys together; `per: Key` counts each API key separately. ServiceAccount and platform-login-token callers have one identity, so both values behave the same for them.
 - A request counts once against the request limit no matter how many upstreams it tries. A stream that was cut off still counts as one request, which is what compensates for it being charged no tokens.
 - Exceeding a token or request limit returns `429` with an empty body.
+- These `MaaSSubscription` token and request limits are enforced by the MaaS gateway and take effect. They are separate from the AI Gateway token-dimension rate limiting documented in [Configuring Token Quotas](../gateway/token_rate_limiting.mdx), where the token and cached-token dimensions are subject to known issue ECO-2011; see [Release notes](../../overview/release_notes.mdx).
 - `RateLimitsAccepted=False` on the subscription means the gateway rejected the generated policy; `RateLimitsInRange=False` means a limit exceeded what one window can express. Check `status.conditions` when a limit appears not to work.
 
 ## Concurrency limits
@@ -133,4 +134,4 @@ Token limits, request limits, and concurrency limits all depend on Redis. How th
 | Failure Mode | `Allow`        | `Allow` serves the request without token limits, `Deny` refuses it with `500`. |
 | Timeout      | Envoy's `20ms` | How long to wait before applying the failure mode.                             |
 
-Concurrency limits fail open: when the limiter cannot answer, requests are served.
+Concurrency limits fail open only when the ext_proc/limiter process itself is unreachable: Envoy then lets the request through. When the limiter process is running but cannot reach Redis, behavior follows `gateway.rateLimit.failureMode`: `Allow` (default) serves the request, `Deny` returns HTTP `500` with `error.code=concurrency_unavailable`.
