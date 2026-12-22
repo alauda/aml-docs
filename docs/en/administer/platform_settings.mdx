@@ -54,8 +54,8 @@ These settings map to `spec.values.maas.api` and `spec.values.maas.controller.au
 
 Platform login tokens are accepted as an inference credential only when **Accept for inference** is on (`spec.values.maas.api.oidc.dataPlane.enabled`, chart default `false`).
 
-- A request with a platform login token names its subscription in the `X-MaaS-Subscription` header, and is refused unless the token's user is a member of that subscription.
-- A request that names no subscription goes to the user's default subscription: the highest-priority subscription they own that carries the `maas.alauda.io/default-subscription` label. It is refused when there is none.
+- A request with a platform login token names its subscription in the `X-MaaS-Subscription` header, and is refused with HTTP `403` `error.code=access_denied` unless the token's user is a member of that subscription.
+- A request that names no subscription goes to the user's default subscription: a subscription the user is a member of that carries the label `maas.alauda.io/default-subscription: "true"` (the value must be `"true"`, case-insensitive; any other value is ignored). When several defaults apply, the highest `priority` wins, then the largest `maxLimit`, then the lexicographically smallest name. It is refused with HTTP `403` `error.code=subscription_required` when there is none.
 - **Allowed client IDs** (`audiences`) restricts which clients a token may have been issued to: the token's `aud` claim must name one of them. Left empty, a token issued to any client of the platform's identity provider is accepted.
 
 For the caller's side of this, see [Call a model with a platform login token](../deploy/maas/user.mdx).

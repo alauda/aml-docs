@@ -31,7 +31,7 @@ Create these prefixes in S3-compatible object storage. The training pod download
 | `s3://<bucket>/datasets/coco128` | The extracted [COCO128](https://github.com/ultralytics/yolov5/releases/download/v1.0/coco128.zip) directory. Its top level must contain `images/` and `labels/`. |
 | `s3://<bucket>/models/yolov5-coco128/finetune-coco128-v1` | An empty, unique prefix that receives the Triton artifact layout created by the training job |
 
-Download [`yolov5_s3_transfer.py`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5_s3_transfer.py), install its dependency, and set the same standard S3 environment variables as the training Secret (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT`, and `AWS_DEFAULT_REGION`). Then upload the source tree, weight, and dataset with the included `boto3` helper:
+Download [`yolov5_s3_transfer.py`](/train/guides/assets/yolov5/yolov5_s3_transfer.py), install its dependency, and set the same standard S3 environment variables as the training Secret (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_ENDPOINT`, and `AWS_DEFAULT_REGION`). Then upload the source tree, weight, and dataset with the included `boto3` helper:
 
 ```bash
 python3 -m pip install boto3==1.42.97
@@ -47,7 +47,7 @@ The base-model prefix contains Python code that the training pod executes. Popul
 
 ## Create S3 credentials and inference ServiceAccount \{#create-s3-credentials-and-inference-serviceaccount}
 
-Download [`s3-model-storage.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/s3-model-storage.yaml). Set the namespace, endpoint, protocol, region, access key, and secret key, then apply it:
+Download [`s3-model-storage.yaml`](/train/guides/assets/yolov5/s3-model-storage.yaml). Set the namespace, endpoint, protocol, region, access key, and secret key, then apply it:
 
 ```bash
 kubectl apply -f s3-model-storage.yaml
@@ -111,7 +111,7 @@ nerdctl push <your-registry>/yolov5-trainer:v7.0
 
 ## Create the Trainer v2 runtime
 
-Download [`yolov5-triton-trainingruntime.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-triton-trainingruntime.yaml), then make these changes before applying it:
+Download [`yolov5-triton-trainingruntime.yaml`](/train/guides/assets/yolov5/yolov5-triton-trainingruntime.yaml), then make these changes before applying it:
 
 1. Replace `<your-namespace>` with the target project namespace.
 2. Replace `<your-registry>/yolov5-trainer:v7.0` with the image you pushed. For production, use an immutable digest instead of a mutable tag.
@@ -139,7 +139,7 @@ When `OUTPUT_ONNX_URI` is set, the runtime also writes `model.onnx` to that sepa
 
 ## Submit a YOLOv5 fine-tuning job
 
-Download [`yolov5-triton-trainjob.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-triton-trainjob.yaml). Edit the namespace, the three required S3 URIs, and `TRITON_MODEL_NAME`. Set `OUTPUT_ONNX_URI` as a fourth S3 URI only when following the native CANN path. Every output URI must be a new prefix. `OUTPUT_MODEL_URI` must match the Triton inference-service `storageUri`. Then set the resource limits and the training values that fit your cluster:
+Download [`yolov5-triton-trainjob.yaml`](/train/guides/assets/yolov5/yolov5-triton-trainjob.yaml). Edit the namespace, the three required S3 URIs, and `TRITON_MODEL_NAME`. Set `OUTPUT_ONNX_URI` as a fourth S3 URI only when following the native CANN path. Every output URI must be a new prefix. `OUTPUT_MODEL_URI` must match the Triton inference-service `storageUri`. Then set the resource limits and the training values that fit your cluster:
 
 | Field | Default | Purpose |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ The supplied manifest is intentionally a one-node recipe. Increasing `trainer.nu
 
 ## Register the Triton runtime
 
-If the namespace does not already provide a compatible Triton runtime, download [`triton-servingruntime.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/triton-servingruntime.yaml). Replace its namespace and image with the deployment namespace and an approved internal mirror pinned by digest, then apply it:
+If the namespace does not already provide a compatible Triton runtime, download [`triton-servingruntime.yaml`](/train/guides/assets/yolov5/triton-servingruntime.yaml). Replace its namespace and image with the deployment namespace and an approved internal mirror pinned by digest, then apply it:
 
 ```bash
 kubectl apply -f triton-servingruntime.yaml
@@ -179,7 +179,7 @@ The sample targets Triton 25.02, CUDA 12.1, and the `triton` model format. Chang
 
 ## Deploy and call the inference service
 
-Download [`yolov5-triton-inferenceservice.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-triton-inferenceservice.yaml). Set its namespace and `storageUri`, and make sure all of these values match the completed training run:
+Download [`yolov5-triton-inferenceservice.yaml`](/train/guides/assets/yolov5/yolov5-triton-inferenceservice.yaml). Set its namespace and `storageUri`, and make sure all of these values match the completed training run:
 
 - `spec.predictor.model.storageUri` is `OUTPUT_MODEL_URI`.
 - `metadata.annotations.aml-model-repo` is `TRITON_MODEL_NAME`.
@@ -311,7 +311,7 @@ python3 /usr/local/bin/yolov5_s3_transfer.py copy \
 
 #### Build the CANN `pyACL` serving image
 
-Download [`yolov5-ascendcl-om.Containerfile`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascendcl-om.Containerfile) and [`yolov5_ascendcl_om_server.py`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5_ascendcl_om_server.py) into the same directory. Build the image from the derived CANN compiler image above, or an equivalent CANN runtime image that provides the `pyACL` Python binding and is compatible with the target driver:
+Download [`yolov5-ascendcl-om.Containerfile`](/train/guides/assets/yolov5/yolov5-ascendcl-om.Containerfile) and [`yolov5_ascendcl_om_server.py`](/train/guides/assets/yolov5/yolov5_ascendcl_om_server.py) into the same directory. Build the image from the derived CANN compiler image above, or an equivalent CANN runtime image that provides the `pyACL` Python binding and is compatible with the target driver:
 
 ```bash
 nerdctl build --platform linux/arm64 \
@@ -325,13 +325,13 @@ The server initializes CANN `pyACL` once, loads `/mnt/models/1/model.om`, valida
 
 #### Register the CANN `pyACL` runtime and deploy the service
 
-Download [`yolov5-ascendcl-om-servingruntime.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascendcl-om-servingruntime.yaml), set its namespace to the `InferenceService` namespace, replace its image with the image you pushed, and apply it:
+Download [`yolov5-ascendcl-om-servingruntime.yaml`](/train/guides/assets/yolov5/yolov5-ascendcl-om-servingruntime.yaml), set its namespace to the `InferenceService` namespace, replace its image with the image you pushed, and apply it:
 
 ```bash
 kubectl apply -f yolov5-ascendcl-om-servingruntime.yaml
 ```
 
-Then download [`yolov5-ascendcl-om-inferenceservice.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascendcl-om-inferenceservice.yaml). Set the namespace and `storageUri` to the immutable S3 prefix containing `1/model.om`, and keep `aml-model-repo` equal to the KServe v2 model name:
+Then download [`yolov5-ascendcl-om-inferenceservice.yaml`](/train/guides/assets/yolov5/yolov5-ascendcl-om-inferenceservice.yaml). Set the namespace and `storageUri` to the immutable S3 prefix containing `1/model.om`, and keep `aml-model-repo` equal to the KServe v2 model name:
 
 ```bash
 kubectl apply -f yolov5-ascendcl-om-inferenceservice.yaml
@@ -371,7 +371,7 @@ The remainder of this section describes the runnable TorchScript path. It retain
 
 #### Build the Ascend serving image
 
-Download [`yolov5-ascend.Containerfile`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascend.Containerfile) and [`yolov5_ascend_server.py`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5_ascend_server.py) into the same directory. The image extends the CANN PyTorch runtime and exposes the KServe v2 health and inference endpoints for `images` and `output0`. Supply an approved, digest-pinned internal CANN base image when you build it.
+Download [`yolov5-ascend.Containerfile`](/train/guides/assets/yolov5/yolov5-ascend.Containerfile) and [`yolov5_ascend_server.py`](/train/guides/assets/yolov5/yolov5_ascend_server.py) into the same directory. The image extends the CANN PyTorch runtime and exposes the KServe v2 health and inference endpoints for `images` and `output0`. Supply an approved, digest-pinned internal CANN base image when you build it.
 
 ```bash
 nerdctl build \
@@ -383,7 +383,7 @@ nerdctl push <your-registry>/yolov5-ascend:cann8.5
 
 #### Register the Ascend serving runtime
 
-Download [`yolov5-ascend-servingruntime.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascend-servingruntime.yaml), set its namespace to the `InferenceService` namespace, replace its image with the one you built, and apply it:
+Download [`yolov5-ascend-servingruntime.yaml`](/train/guides/assets/yolov5/yolov5-ascend-servingruntime.yaml), set its namespace to the `InferenceService` namespace, replace its image with the one you built, and apply it:
 
 ```bash
 kubectl apply -f yolov5-ascend-servingruntime.yaml
@@ -391,7 +391,7 @@ kubectl apply -f yolov5-ascend-servingruntime.yaml
 
 #### Create the Ascend inference service
 
-Download [`yolov5-ascend-inferenceservice.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/yolov5/yolov5-ascend-inferenceservice.yaml). Set the namespace and `storageUri` to the `OUTPUT_MODEL_URI` written by the `TrainJob`. Keep `aml-model-repo` equal to `TRITON_MODEL_NAME`, because the custom runtime uses that value as its KServe v2 model name.
+Download [`yolov5-ascend-inferenceservice.yaml`](/train/guides/assets/yolov5/yolov5-ascend-inferenceservice.yaml). Set the namespace and `storageUri` to the `OUTPUT_MODEL_URI` written by the `TrainJob`. Keep `aml-model-repo` equal to `TRITON_MODEL_NAME`, because the custom runtime uses that value as its KServe v2 model name.
 
 The sample requests one HAMI vNPU slice:
 

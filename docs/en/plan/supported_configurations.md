@@ -38,8 +38,9 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Evidently                                    | Helm Chart     | v0.7.14-1                          | v0.7.14-3                        |
 | Alauda Build of Feast                        | Operator       | v0.61.1                            | v0.61.1                          |
 | Knative Operator                             | Operator       | v1.19.3-260213                     | v1.19.3-260213                   |
-| PostgreSQL                                   | Operator       | v4.2.0                             | v4.3.3                           |
-| Alauda Cache Service for Redis OSS           | Operator       | v5.0.2                             | v5.0.2                           |
+| CloudNativePG                                | Operator       | -                                  | v1.30.1-acp.2                    |
+| PostgreSQL                                   | Operator       | v4.2.0                             | v4.3.4                           |
+| Alauda Cache Service for Redis OSS           | Operator       | v5.0.2                             | v5.1.1                           |
 | Alauda Build of Authorino                    | Operator       | v0.26.0-1                          | v0.26.0-1                        |
 | Milvus Operator                              | Helm Chart     | v1.3.5                             | v1.3.5                           |
 | Alauda Build of Harbor                       | Operator       | v2.4.14                            | v2.4.14                          |
@@ -83,8 +84,9 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Evidently                                    | Helm Chart     | v0.7.14-3                          | v0.7.14-3                        |
 | Alauda Build of Feast                        | Operator       | v0.61.1                            | v0.61.1                          |
 | Knative Operator                             | Operator       | v1.19.3-260213                     | v1.19.3-260213                   |
-| PostgreSQL                                   | Operator       | v4.2.0                             | v4.3.3                           |
-| Alauda Cache Service for Redis OSS           | Operator       | v5.0.2                             | v5.0.2                           |
+| CloudNativePG                                | Operator       | -                                  | v1.30.1-acp.2                    |
+| PostgreSQL                                   | Operator       | v4.2.0                             | v4.3.4                           |
+| Alauda Cache Service for Redis OSS           | Operator       | v5.0.2                             | v5.1.1                           |
 | Alauda Build of Authorino                    | Operator       | v0.26.0-1                          | v0.26.0-1                        |
 | Milvus Operator                              | Helm Chart     | v1.3.5                             | v1.3.5                           |
 | Alauda Build of Harbor                       | Operator       | v2.4.14                            | v2.4.14                          |

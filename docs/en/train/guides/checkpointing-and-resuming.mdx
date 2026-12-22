@@ -16,7 +16,7 @@ Kubeflow Trainer v2 has **no checkpoint API of its own**. Nothing in the `TrainJ
 
 Get either column wrong and the failure mode is the same and silent: the job restarts, finds nothing, and cheerfully trains from step 0 again.
 
-This guide covers the mechanics for Kubeflow Trainer v2 `TrainJob`s. If the training job is a KubeRay `RayJob`, see [Checkpointing and Resuming RayJobs](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-checkpointing-and-resuming.ipynb) instead — KubeRay has no `TrainJob` / `TrainingRuntime`, and the restore APIs are Ray Train's. For the specific case of *deliberately* preempting a TrainJob to give an `InferenceService` its GPU back, see [Preemptible TrainJobs with Kueue](./preemptible-trainjobs-with-kueue.mdx), which builds on everything here.
+This guide covers the mechanics for Kubeflow Trainer v2 `TrainJob`s. If the training job is a KubeRay `RayJob`, see [Checkpointing and Resuming RayJobs](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/kuberay-checkpointing-and-resuming.ipynb) instead — KubeRay has no `TrainJob` / `TrainingRuntime`, and the restore APIs are Ray Train's. For the specific case of *deliberately* preempting a TrainJob to give an `InferenceService` its GPU back, see [Preemptible TrainJobs with Kueue](./preemptible-trainjobs-with-kueue.mdx), which builds on everything here.
 
 ## Prerequisites
 
@@ -58,10 +58,10 @@ The access mode depends only on how many trainer pods write at once:
 This does not hold for `local-storage` / `topolvm` / `hostPath`, which are physically pinned to one node.
 :::
 
-Apply the PVC ([`checkpoint-pvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/checkpoint-pvc.yaml)):
+Apply the PVC ([`checkpoint-pvc.yaml`](/train/guides/assets/checkpointing/checkpoint-pvc.yaml)):
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/train/guides/assets/checkpointing
+base=https://<docs-host>/train/guides/assets/checkpointing
 NS=my-namespace   # edit to your namespace
 
 curl -fsSL $base/checkpoint-pvc.yaml | sed "s/<your-namespace>/$NS/" | kubectl apply -f -
@@ -71,7 +71,7 @@ Size it for `checkpoint size x save_total_limit`, plus headroom. Full-weight che
 
 ## Make the runtime checkpoint-aware
 
-[`checkpoint-trainingruntime.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/checkpoint-trainingruntime.yaml) is a runnable `TrainingRuntime` with the whole pattern wired up. The load-bearing parts:
+[`checkpoint-trainingruntime.yaml`](/train/guides/assets/checkpointing/checkpoint-trainingruntime.yaml) is a runnable `TrainingRuntime` with the whole pattern wired up. The load-bearing parts:
 
 ```yaml
 spec:
@@ -134,7 +134,7 @@ curl -fsSL $base/checkpoint-trainingruntime.yaml | sed "s/<your-namespace>/$NS/"
 
 ## Submit a resumable TrainJob
 
-[`trainjob-resume.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/assets/checkpointing/trainjob-resume.yaml) mounts the checkpoint PVC through `podTemplateOverrides`, so one shared runtime can serve many runs that each checkpoint somewhere different:
+[`trainjob-resume.yaml`](/train/guides/assets/checkpointing/trainjob-resume.yaml) mounts the checkpoint PVC through `podTemplateOverrides`, so one shared runtime can serve many runs that each checkpoint somewhere different:
 
 ```yaml
 spec:

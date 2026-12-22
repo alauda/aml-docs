@@ -42,9 +42,11 @@ Use this page when your team already works in the Kubeflow dashboard. For the pl
        model:
          modelFormat:
            name: 'transformers'
-         runtime: aml-vllm-0.9.2-cuda-12.6
+         runtime: aml-vllm-0.23.0-cuda-13.0
          storageUri: 'hf://model-repo/model-name'
    ```
+
+   `aml-vllm-0.23.0-cuda-13.0` is the built-in GPU runtime in Alauda AI Platform 2.10 (`aml-vllm-0.23.0-cpu` is the built-in CPU runtime). Replace it with the runtime installed in your cluster; list them with `kubectl get clusterservingruntimes`.
 
 ## Verification
 

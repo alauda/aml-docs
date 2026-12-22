@@ -8,6 +8,10 @@ i18n:
 
 # Deploy a Multi-Node vLLM Service with llm-d
 
+:::note
+**Known issues ECO-2154 and ECO-2153 (cross-node DP/PP):** in Alauda AI Platform 2.10.0, cross-node data parallel (DP) and pipeline parallel (PP) inference with an `LLMInferenceService` has been reported to fail: the member container can report `RunContainerError` (ECO-2154), or not all LeaderWorkerSet members become Ready (ECO-2153). These issues are still under analysis and may depend on the environment. The validations on this page were performed on the versions and configurations stated for each example (for example AML 2.7 for the GLM-5.2 example below) and remain the reference for those environments. Check [Release notes](../../../overview/release_notes.mdx) for the current status before you deploy cross-node DP/PP.
+:::
+
 ## Overview
 
 Use this pattern when one model instance needs GPUs from more than one Kubernetes
@@ -72,7 +76,7 @@ kubectl api-resources | grep -E 'LLMInferenceService|LeaderWorkerSet'
 ## Prepare the Manifest
 
 Download or copy the
-[two-node, four-GPU-per-node template](https://github.com/alauda/aml-docs/tree/master/docs/en/deploy/inference_service/guides/assets/llm-d-multi-node-vllm-2x4.yaml).
+[two-node, four-GPU-per-node template](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/deploy/inference_service/guides/assets/llm-d-multi-node-vllm-2x4.yaml).
 
 Replace these values before applying it:
 

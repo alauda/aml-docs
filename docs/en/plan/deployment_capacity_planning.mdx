@@ -114,7 +114,7 @@ Alauda AI Platform resources also exclude the following workloads:
 
 - Training, fine-tuning, and evaluation jobs;
 - Model inference services and inference replicas;
-- Notebook, Workspace, PipelineRun, and Agent instances;
+- Notebook, Workspace, and PipelineRun instances;
 - Storage for model weights, training data, images, logs, and backups.
 
 Training jobs, inference services, and other AI workloads require additional resources for the task type, model size, concurrency, and performance target, such as GPU/NPU cards, CPU, memory, nodes, and data storage.
@@ -128,11 +128,11 @@ The table shows reference values for the Alauda AI Platform components only, not
 | **Proof of Concept** | **24 cores CPU / 36 GiB memory** | Reserve on the single control plane node; when a GPU or NPU server is the control plane node, reserve it on that server in addition to its AI workloads |
 | **Production** | **48 cores CPU / 72 GiB memory** | Spread across the CPU nodes that run the Alauda AI Platform components; with N = 0, plan about 16 cores CPU / 24 GiB memory on each of the 3 control plane nodes |
 
-The Proof of Concept profile is a single-replica deployment profile that includes the Alauda AI Platform base platform components and the training, fine-tuning, and Agent control plane. It reserves room for demo data and demo workloads, and it is not highly available.
+The Proof of Concept profile is a single-replica deployment profile that includes the Alauda AI Platform base platform components and the training and fine-tuning control planes. It reserves room for demo data and demo workloads, and it is not highly available.
 
 The Production profile includes the same components and reserves about 50% additional headroom on top of the component resources. The headroom covers rescheduling after a node failure, rolling upgrades, monitoring and logging fluctuation, and workload growth.
 
-If a Proof of Concept or Production deployment also runs real training jobs, inference services, MaaS concurrency, user Notebook/Workspace/PipelineRun, Agent instances, or large datasets, add resources according to the actual workload.
+If a Proof of Concept or Production deployment also runs real training jobs, inference services, MaaS concurrency, user Notebook/Workspace/PipelineRun, or large datasets, add resources according to the actual workload.
 
 ### 2.2 Storage planning \{#storage_planning}
 

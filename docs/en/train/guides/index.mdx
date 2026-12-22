@@ -8,12 +8,12 @@ Start with a CPU demo in Workbench, then choose a cluster recipe for model train
 
 ## Run your first training demo in Workbench
 
-The [Iris classification notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) trains a small model, measures its accuracy on a held-out test set, and predicts the species of an example flower.
+The [Iris classification notebook](https://github.com/alauda/aml-docs/blob/release-2.10/docs/en/train/guides/notebooks/local-iris-classification.ipynb) trains a small model, measures its accuracy on a held-out test set, and predicts the species of an example flower.
 
 Connect to an existing JupyterLab Workbench with **Standard Data Science**, or [create a Workbench](../workbench/create_workbench.mdx) with that image if needed. No GPU is required. Open **File > New > Terminal** in JupyterLab, then clone the repository and run the notebook:
 
 ```bash
-git clone --depth 1 https://github.com/alauda/aml-docs.git && cd aml-docs && \
+git clone -b release-2.10 --depth 1 https://github.com/alauda/aml-docs.git && cd aml-docs && \
   jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout=7200 \
     docs/en/train/guides/notebooks/local-iris-classification.ipynb
 ```
@@ -59,19 +59,19 @@ Open the sample notebooks from the checkout in JupyterLab. These recipes can req
 
 | Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
-| Distributed PyTorch with Kubeflow Trainer v2 | [Quick start](./kubeflow-trainer-quick-start.md) | [MNIST](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kubeflow-trainer-mnist.ipynb) | [PyTorch/CANN runtime](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
-| Distributed PyTorch with Kubernetes JobSet | [JobSet DDP](./run-distributed-training-with-jobset.mdx) | [JobSet DDP](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb) | Use the same `torchrun` notebook with `torch_npu` and an Ascend runtime; see [NPU runtime guidance](./training-runtimes.mdx). |
+| Distributed PyTorch with Kubeflow Trainer v2 | [Quick start](./kubeflow-trainer-quick-start.md) | [MNIST](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/kubeflow-trainer-mnist.ipynb) | [PyTorch/CANN runtime](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
+| Distributed PyTorch with Kubernetes JobSet | [JobSet DDP](./run-distributed-training-with-jobset.mdx) | [JobSet DDP](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb) | Use the same `torchrun` notebook with `torch_npu` and an Ascend runtime; see [NPU runtime guidance](./training-runtimes.mdx). |
 | Multi-node NVIDIA GPU training over RoCE | [GPU and RDMA guide](./training-with-gpu-and-rdma.mdx) | Configure NCCL and RDMA resources as documented | Use an Ascend-specific distributed runtime when targeting NPU nodes. |
-| MPI training with Trainer v2 | [MPI guide](./run-mpi-training-with-trainer-v2.mdx) | [MPI notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb) | Use the CANN MPI image and `huawei.com/Ascend910B`; see [NPU runtime guidance](./training-runtimes.mdx). |
+| MPI training with Trainer v2 | [MPI guide](./run-mpi-training-with-trainer-v2.mdx) | [MPI notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/run-mpi-training-with-trainer-v2.ipynb) | Use the CANN MPI image and `huawei.com/Ascend910B`; see [NPU runtime guidance](./training-runtimes.mdx). |
 | YOLOv5 training and deployment | [YOLOv5 guide](./yolov5-training-and-triton-deployment.mdx) | Apply the `assets/yolov5/` manifests from the introduction | The introduction documents `torch_npu` and CANN serving paths. |
 
 ### MLOps with pipelines and MLflow
 
 | Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
-| KubeRay training with MLflow | [KubeRay + MLflow](./kuberay-training-with-mlflow.mdx) | [Run and track experiments](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-mlflow.ipynb) | Use a Ray image built with CANN/`torch_npu`; the MLflow tracking steps are accelerator independent. |
-| KubeRay with Kueue and autoscaling | [Kueue and autoscaling](./kuberay-training-with-kueue-autoscaling.mdx) | [Autoscaling notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/kuberay-training-with-kueue-autoscaling.ipynb) | Use an Ascend Ray worker image and `runtimeClassName: ascend`. |
-| Feast offline-to-online inference | [Feast guide](./feast-offline-to-online-inference.mdx) | [Feast notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/feast-offline-to-online-inference.ipynb) | Serving can use an NPU KServe runtime; feature-store and pipeline cells are device independent. |
+| KubeRay training with MLflow | [KubeRay + MLflow](./kuberay-training-with-mlflow.mdx) | [Run and track experiments](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/kuberay-training-with-mlflow.ipynb) | Use a Ray image built with CANN/`torch_npu`; the MLflow tracking steps are accelerator independent. |
+| KubeRay with Kueue and autoscaling | [Kueue and autoscaling](./kuberay-training-with-kueue-autoscaling.mdx) | [Autoscaling notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/kuberay-training-with-kueue-autoscaling.ipynb) | Use an Ascend Ray worker image and `runtimeClassName: ascend`. |
+| Feast offline-to-online inference | [Feast guide](./feast-offline-to-online-inference.mdx) | [Feast notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/feast-offline-to-online-inference.ipynb) | Serving can use an NPU KServe runtime; feature-store and pipeline cells are device independent. |
 | Daily fine-tune, evaluate, and compare | [MLflow + TrustyAI pipeline](./fine-tuning-pipeline-with-mlflow-trustyai.mdx) | Run the KFP pipeline from the introduction | Replace the training component with LlamaFactory/MindSpeed and keep the MLflow and TrustyAI components. |
 | Detect group bias in a serving model and roll out a validated replacement | TrustyAI Service + Kubeflow Pipelines + KServe | [ML model serving detection](./ml-model-serving-detection-with-trustyai.mdx) | Use an Ascend-backed InferenceService and keep the evaluation pipeline unchanged. |
 
@@ -79,11 +79,11 @@ Open the sample notebooks from the checkout in JupyterLab. These recipes can req
 
 | Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
-| SFT, OSFT, QLoRA, and CPT with TrainingHub | [TrainingHub fine-tuning](./training-hub-fine-tuning.mdx) | [SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb), [OSFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb), [QLoRA](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb), [CPT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb) | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU or other non-CUDA accelerators. Implement the same algorithm on Ascend NPU with `llama-factory`, `torch_npu`, or [MindSpeed](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb). |
-| Fine-tuning with Kubeflow Trainer v2 | [Trainer v2 guide](./fine-tune-with-trainer-v2.mdx) | [LlamaFactory](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2.ipynb) | [MindSpeed-LLM](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
-| DPO preference optimization | [DPO TrainJob notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CUDA TrainJob](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CANN TrainJob](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) |
+| SFT, OSFT, QLoRA, and CPT with TrainingHub | [TrainingHub fine-tuning](./training-hub-fine-tuning.mdx) | [SFT](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb), [OSFT](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb), [QLoRA](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb), [CPT](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb) | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU or other non-CUDA accelerators. Implement the same algorithm on Ascend NPU with `llama-factory`, `torch_npu`, or [MindSpeed](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb). |
+| Fine-tuning with Kubeflow Trainer v2 | [Trainer v2 guide](./fine-tune-with-trainer-v2.mdx) | [LlamaFactory](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2.ipynb) | [MindSpeed-LLM](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) |
+| DPO preference optimization | [DPO TrainJob notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CUDA TrainJob](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) | [LLaMA-Factory CANN TrainJob](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb) |
 | Workbench fine-tuning | [Workbench guide](./fine-tuning-using-notebooks.mdx) | Follow the VolcanoJob workflow in the introduction | Use the CANN Workbench recipe in [Fine-tune and pretrain on Ascend](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx). |
-| Fine-tune and pretrain on Ascend | [Ascend guide](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx) | Use the equivalent GPU LlamaFactory or TrainingHub notebook | [Qwen3 SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen3_finetune_verify.ipynb), [Qwen2.5 pretraining](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen25_pretrain_verify.ipynb), [MindSpore SFT](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qwen3_0.6b_finetune_verify.ipynb) |
+| Fine-tune and pretrain on Ascend | [Ascend guide](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx) | Use the equivalent GPU LlamaFactory or TrainingHub notebook | [Qwen3 SFT](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/qwen3_finetune_verify.ipynb), [Qwen2.5 pretraining](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/qwen25_pretrain_verify.ipynb), [MindSpore SFT](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/qwen3_0.6b_finetune_verify.ipynb) |
 | RL with verifiable rewards (GRPO) | [TrainingHub RLVR](./training-hub-rl-verifiable-rewards.mdx) | Run the `lora_grpo`/`verl` example from the introduction | TrainingHub supports NVIDIA CUDA GPUs only and does not support NPU. Implement GRPO/RLVR on Ascend NPU with `llama-factory`, `torch_npu`, or `MindSpeed` on CANN. |
 
 ### Evaluation and RAG
@@ -91,7 +91,7 @@ Open the sample notebooks from the checkout in JupyterLab. These recipes can req
 | Solution | Guide | NVIDIA GPU path | Ascend NPU path |
 | --- | --- | --- | --- |
 | Evaluate a served LLM with LM-Eval | [TrustyAI LMEvalJob](../../evaluate_safety/lm_eval.mdx) | Submit the `LMEvalJob`; evaluation runs against the service endpoint | Submit the same job against an Ascend-backed `InferenceService`. |
-| Prepare fine-tuning data with Docling and SDG Hub | [Docling + SDG](./prepare-finetune-data-with-docling-and-sdg.mdx) | [Data preparation notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/prepare-finetune-data-with-docling-and-sdg.ipynb) | Data preparation is device independent; point the teacher endpoint at an Ascend service. |
+| Prepare fine-tuning data with Docling and SDG Hub | [Docling + SDG](./prepare-finetune-data-with-docling-and-sdg.mdx) | [Data preparation notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/prepare-finetune-data-with-docling-and-sdg.ipynb) | Data preparation is device independent; point the teacher endpoint at an Ascend service. |
 
 :::note
 `TrainingHub` supports **NVIDIA CUDA GPUs only** and does not support Huawei Ascend NPUs or other non-CUDA accelerators. For Ascend NPU workloads, use an Ascend CANN training runtime and implement the post-training algorithm with `llama-factory`, `torch_npu`, or `MindSpeed` (`MindSpeed-LLM` / `MindSpeed-RL`). Do not select a TrainingHub notebook or script for an NPU Workbench.
@@ -131,7 +131,7 @@ jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout
   docs/en/train/guides/notebooks/run-distributed-training-with-jobset.ipynb
 ```
 
-The [Iris notebook](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/notebooks/local-iris-classification.ipynb) runs real CPU training directly in the Workbench kernel. It does not submit a TrainJob.
+The [Iris notebook](https://github.com/alauda/aml-docs/blob/release-2.10/docs/en/train/guides/notebooks/local-iris-classification.ipynb) runs real CPU training directly in the Workbench kernel. It does not submit a TrainJob.
 
 ### Submit sample training jobs on GPU or NPU
 
@@ -211,7 +211,7 @@ jupyter nbconvert --execute --to markdown --stdout --ExecutePreprocessor.timeout
   docs/en/train/guides/notebooks/dpo-post-training-gpu-npu.ipynb
 ```
 
-For NPU continued pre-training, use the dedicated [MindSpeed-LLM notebook](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) instead of `TRAINING_MODE=npu` with the CPT notebook. Add `MLFLOW_TRACKING_URI`, `MLFLOW_WORKSPACE`, `MLFLOW_EXPERIMENT_NAME`, and `MLFLOW_TRACKING_TOKEN` to forward MLflow settings to a training job.
+For NPU continued pre-training, use the dedicated [MindSpeed-LLM notebook](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/fine-tune-with-trainer-v2-mindspeed-npu.ipynb) instead of `TRAINING_MODE=npu` with the CPT notebook. Add `MLFLOW_TRACKING_URI`, `MLFLOW_WORKSPACE`, `MLFLOW_EXPERIMENT_NAME`, and `MLFLOW_TRACKING_TOKEN` to forward MLflow settings to a training job.
 
 ### Training runtime images
 

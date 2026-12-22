@@ -67,7 +67,7 @@ an `emptyDir` (an `LLMInferenceService` takes a single `model.uri`).
 
 | Spec | File |
 |---|---|
-| Compile-cache PVC + engine image config + `LLMInferenceService` | [`gemma4-31b-it-nvfp4-llmisvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/nvidia/assets/gemma4-31b-it-nvfp4/gemma4-31b-it-nvfp4-llmisvc.yaml) |
+| Compile-cache PVC + engine image config + `LLMInferenceService` | [`gemma4-31b-it-nvfp4-llmisvc.yaml`](/plan/validated_models/nvidia/assets/gemma4-31b-it-nvfp4/gemma4-31b-it-nvfp4-llmisvc.yaml) |
 
 | Image | Digest |
 |---|---|
@@ -76,12 +76,12 @@ an `emptyDir` (an `LLMInferenceService` takes a single `model.uri`).
 
 ```bash
 # verify both ModelCar signatures (public key from this repository)
-curl -sO https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/cosign.pub
+curl -sO /plan/validated_models/cosign.pub
 for img in modelcar-gemma-4-31b-it-nvfp4 modelcar-gemma-4-31b-it-assistant; do
   cosign verify --key cosign.pub --insecure-ignore-tlog=true docker.io/alaudadockerhub/$img:v0.1.0
 done
 
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/nvidia/assets/gemma4-31b-it-nvfp4
+base=https://<docs-host>/plan/validated_models/nvidia/assets/gemma4-31b-it-nvfp4
 # edit the namespace first, then:
 kubectl apply -f $base/gemma4-31b-it-nvfp4-llmisvc.yaml
 kubectl -n <your-namespace> get llminferenceservice gemma4-31b-it -w

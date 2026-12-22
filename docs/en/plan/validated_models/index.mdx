@@ -151,14 +151,14 @@ ingress**.
 ## Deploy a validated model
 
 Each Ascend model page links self-contained YAMLs under
-[`ascend/assets/`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets)
+`ascend/assets/` (served from this site under `/plan/validated_models/ascend/assets/`)
 that hold the real InferNex deployment — a KServe `LLMInferenceService`
 (`infernex.io/runtime: true`) plus the two `LLMInferenceServiceConfig` objects
 (engine template + hermes-router/EPP template) that the InferNex-Bridge reconciles
 into the running instances.
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/ascend/assets
+base=https://<docs-host>/plan/validated_models/ascend/assets
 
 # 1. Edit the file first: set the namespace and the image tag (match your CANN /
 #    host driver). model.uri already points at the public ModelCar on Docker Hub
@@ -197,11 +197,11 @@ curl -s http://<gateway>/<namespace>/qwen3-32b-agg-base/v1/chat/completions \
 ## Verify the ModelCar signature
 
 The ModelCar images are signed with [Cosign](https://docs.sigstore.dev/). Verify an
-image against the published public key ([`cosign.pub`](https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/cosign.pub))
+image against the published public key ([`cosign.pub`](/plan/validated_models/cosign.pub))
 before deploying:
 
 ```bash
-curl -sO https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/cosign.pub
+curl -sO /plan/validated_models/cosign.pub
 
 cosign verify --key cosign.pub --insecure-ignore-tlog=true \
   docker.io/alaudadockerhub/modelcar-qwen3-32b:v0.1.0

@@ -16,11 +16,14 @@ Starting with v0.2.0, Workbench is delivered as an OLM Helm operator instead of 
 1. Back up the existing Workbench resources:
 
    ```bash
-   kubectl get workspacekinds,workspaces -A -o yaml > workbench-backup.yaml
+   # Scope to the Workbench namespace when you only need that project's resources.
+   kubectl get workspacekinds,workspaces -n <workbench-namespace> -o yaml > workbench-backup.yaml
    ```
 
+   On a shared or large cluster, avoid dumping every namespace with `-A`; back up one namespace at a time.
+
 2. In **Administrator** > **Marketplace** > **Cluster Plugins**, uninstall the earlier **Workbench** cluster plugin. Preserve user PVCs, retained `WorkspaceKind` resources, and the `aml-workbench-config` `ConfigMap`; the operator adopts or reapplies these resources.
-3. Install or upgrade the Alauda AI Operator (`aml-operator`) according to [Version Compatibility](../installation/workbench.mdx#version-compatibility). For the v0.2.0 migration, use v2.8.1; this version automatically corrects the Workbench-CR namespace issue.
+3. Install or upgrade the Alauda AI Platform Operator (`aml-operator`) according to [Version Compatibility](../installation/workbench.mdx#version-compatibility). For the v0.2.0 migration, use v2.8.1; this version automatically corrects the Workbench-CR namespace issue.
 4. Install the Workbench operator version that you uploaded, then create its `Workbench` custom resource in the `kubeflow` namespace. Do not create the CR in the `aml-operator` namespace or in another namespace. For the manifest and normal installation path, see [Install Workbench](../installation/workbench.mdx).
 5. Verify the existing Workspaces and their PVCs are still present, then create and connect to a test Workbench. Complete the migration steps below before declaring the migration complete.
 
@@ -42,9 +45,11 @@ The Service migration does not restart or delete the Workspace Pod or PVC. The t
 Before verifying the Services, locate the Workbench custom resource and the OLM operator deployment:
 
 ```bash
-kubectl get workbench -A
+kubectl get workbench -n <workbench-namespace>
 kubectl get deployment -A | grep workbench-operator-controller-manager
 ```
+
+On a shared or large cluster, scope resource queries to a namespace or label selector instead of listing every namespace with `-A`; when a cluster-wide query is required, add `--chunk-size` or `-o custom-columns` to limit the output.
 
 Use the namespace containing the Workbench custom resource as `<workbench-namespace>`. This namespace is selected when the custom resource is created and is also where the Helm release, hook Jobs, and `workspace-controller` run. It is not necessarily named `workbench-operator`. Use the namespace containing `workbench-operator-controller-manager` as `<operator-namespace>`.
 
@@ -118,8 +123,8 @@ After the corrected release is healthy, verify again that `Deployed=True` and `R
 List every Workspace and its controller-owned Service:
 
 ```bash
-kubectl get workspace -A
-kubectl get service -A -l notebooks.kubeflow.org/workspace-name
+kubectl get workspace -n <workbench-namespace>
+kubectl get service -n <workbench-namespace> -l notebooks.kubeflow.org/workspace-name
 ```
 
 For each Workspace named `<workspace-name>` in namespace `<namespace>`, verify that the matching Service is named `ws-<workspace-name>`:
@@ -161,19 +166,19 @@ Save the `WorkspaceKind`, then restart each affected Workspace from the Workbenc
 
 ## Migrating from Kubeflow Notebook
 
-Workbench is **NOT** compatible with "Kubeflow Notebook" (Alauda AI \<= 1.3). You need to create new "workbench" instances, the "Kubeflow Notebook" will be moved to "Advanced - Kubeflow" in the left navigation bar.
+Workbench is **NOT** compatible with "Kubeflow Notebook" (Alauda AI Platform 1.3 and earlier). You need to create new "workbench" instances, the "Kubeflow Notebook" will be moved to "Advanced - Kubeflow" in the left navigation bar.
 
 :::warning
 We recommend moving to Workbench because "Kubeflow Notebook" will be deprecated in upcoming upstream Kubeflow releases.
 :::
 
 :::note
-You can keep the PVCs used by "Kubeflow Notebook" instances in Alauda AI 1.3. Delete the **Notebook** instance and mount the PVC into new Workbench instances so data in your Notebook instance remains available. (**NOTE** Data in the container will be lost, just as when you've used `pip install` to install packages to the system instead of a virtual environment.)
+You can keep the PVCs used by "Kubeflow Notebook" instances in Alauda AI Platform 1.3 and earlier. Delete the **Notebook** instance and mount the PVC into new Workbench instances so data in your Notebook instance remains available. (**NOTE** Data in the container will be lost, just as when you've used `pip install` to install packages to the system instead of a virtual environment.)
 :::
 
 ## Procedure
 
-1. Log in and open the **Alauda AI** page.
+1. Log in and open the **Alauda AI Platform** page.
 2. Go to **Workbench** to open the list.
 3. Click **Create** and fill in the required fields.
 4. In **Home Directory**, select the PVC used by the previous Notebook.

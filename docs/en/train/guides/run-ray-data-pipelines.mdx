@@ -32,12 +32,12 @@ LLM InferenceService
 
 A compile-and-upload notebook lives next to this page:
 
-- [Compile and Run the Ray Data RAG Pipeline](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/run-ray-data-pipelines.ipynb)
+- [Compile and Run the Ray Data RAG Pipeline](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/notebooks/run-ray-data-pipelines.ipynb)
 
 For a few dozen PDFs, convert them in a Workbench instead:
 [Prepare Fine-Tuning Data with Docling and SDG Hub](./prepare-finetune-data-with-docling-and-sdg.mdx).
 For RAG *search* over chunking and retrieval settings, use
-[Optimize a RAG Application with AutoRAG Pipelines](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/optimize-rag-with-autorag.ipynb).
+[Optimize a RAG Application with AutoRAG Pipelines](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/optimize-rag-with-autorag.ipynb).
 
 ## Prerequisites \{#prerequisites}
 
@@ -148,7 +148,7 @@ Create a run of `parse_and_chunk` and set:
 | `input_path` | `input/pdfs` | Relative to the mount |
 | `ray_image` | `<registry>/mlops/docling-ray:<tag>` | Ray + Docling, already in the cluster |
 | `namespace` | `my-pipeline-namespace` | Same namespace as the run, PVC, and Secret |
-| `s3_endpoint` | `http://seaweedfs.mlops-demo-e2e:8333` | Include the scheme |
+| `s3_endpoint` | `http://seaweedfs.<namespace>:8333` | Include the scheme |
 | `s3_bucket` | `rag-chunks` | Created on first write if missing |
 | `s3_prefix` | `chunks` | One `<stem>.jsonl` per PDF |
 | `s3_secret_name` | `minio-secret` | Keys: `access_key`, `secret_key` |
@@ -228,7 +228,7 @@ the Workbench Docling guide points at for thousands of files; you do not write
 this script yourself when you use the component.
 
 A CPU-only smoke of that actor-pool shape (no Docling, no PDF PVC) is
-[`assets/ray-data-pipelines/rayjob-smoke.yaml`](https://github.com/alauda/aml-docs/blob/master/docs/en/train/guides/assets/ray-data-pipelines/rayjob-smoke.yaml).
+[`assets/ray-data-pipelines/rayjob-smoke.yaml`](/train/guides/assets/ray-data-pipelines/rayjob-smoke.yaml).
 
 ## Troubleshooting \{#troubleshooting}
 
@@ -246,5 +246,5 @@ A CPU-only smoke of that actor-pool shape (no Docling, no PDF PVC) is
 
 - [Use Reusable Kubeflow Pipeline Components](../pipelines/reusable-pipeline-components.mdx) — AutoGluon managed pipelines and how to import other mirror assets.
 - [Prepare Fine-Tuning Data with Docling and SDG Hub](./prepare-finetune-data-with-docling-and-sdg.mdx) — interactive Docling before you need Ray Data.
-- [Optimize a RAG Application with AutoRAG Pipelines](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/optimize-rag-with-autorag.ipynb) — search RAG settings instead of a fixed HybridChunker.
+- [Optimize a RAG Application with AutoRAG Pipelines](https://github.com/alauda/aml-docs/tree/release-2.10/docs/en/train/guides/optimize-rag-with-autorag.ipynb) — search RAG settings instead of a fixed HybridChunker.
 - [CodeFlare SDK Tutorial](../distributed_workloads/codeflare-sdk-tutorial.mdx) — submit a RayJob from a notebook without KFP.

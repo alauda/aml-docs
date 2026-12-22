@@ -28,7 +28,7 @@ For each request, MaaS performs the following checks:
 3. The subscription has remaining token quota for that user and model.
 4. The gateway selects an available configured upstream according to its priority and weight, sends the provider model name when one is configured, and records the actual token usage returned by the model service.
 
-An unauthenticated or unauthorized request returns `401` or `403`. A request that exceeds its subscription quota returns `429`.
+An unauthenticated request returns `401`; an unauthorized request (for example, not a member of the subscription) returns `403`. When an allocation quota is exhausted or invalid, the gateway returns HTTP `403` with an `error.code` such as `insufficient_quota`. Token or request rate limits return HTTP `429` with an empty body, and exceeding the concurrency limit returns HTTP `429` with `error.code=concurrency_limit_exceeded`. See [MaaS Quotas and Rate Limits](quota_and_limits.mdx).
 
 Quotas are enforced per user, not per API key. Multiple API keys belonging to the same user share the user's allowance for a subscription and model.
 
@@ -77,7 +77,7 @@ spec:
 
 Use the `clientModelName` in application requests. Do not use the Kubernetes resource name unless it is intentionally the same. A lower `priority` is preferred; `weight` distributes traffic among upstreams at the same priority. Configure retry and failover on the published model when needed; these settings apply to the current request and can move a retry to another upstream, but do not permanently change upstream priority or availability. The administrator configures published models from **MaaS → Models → Published Models**. External model services are imported separately and then selected as upstreams; the external service page no longer creates a separate published model for each provider model.
 
-For a self-hosted `InferenceService` or `LLMInferenceService` to be selectable, mark it with `maas.alauda.io/available: "true"`.
+For a self-hosted `InferenceService` or `LLMInferenceService` to be selectable, annotate it with `maas.alauda.io/available: "true"`. The legacy label with the same key is still read for compatibility, but the annotation is the supported location.
 
 ## Choose a guide
 
