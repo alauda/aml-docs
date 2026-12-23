@@ -1,0 +1,40 @@
+# Apply in the target namespace after installing the runtime.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: bge-m3
+  labels:
+    networking.kserve.io/visibility: cluster-local
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+    serving.kserve.io/autoscalerClass: none
+    modelFormat: transformers
+spec:
+  predictor:
+    annotations:
+      nvidia.com/use-gputype: '4090'
+    deploymentStrategy:
+      type: Recreate
+    maxReplicas: 1
+    minReplicas: 1
+    model:
+      modelFormat:
+        name: transformers
+        version: '1'
+      resources:
+        limits:
+          cpu: '4'
+          memory: 16Gi
+          nvidia.com/gpualloc: '1'
+          nvidia.com/gpucores: '100'
+          nvidia.com/gpumem-percentage: '100'
+        requests:
+          cpu: '2'
+          memory: 8Gi
+          nvidia.com/gpualloc: '1'
+          nvidia.com/gpucores: '100'
+          nvidia.com/gpumem-percentage: '100'
+      runtime: bge-m3-tei-rtx4090
+      storageUri: oci://docker.io/alaudadockerhub/modelcar-bge-m3@sha256:23d317a7820af873334a4a02609f4f8bff42c986ed66cadde751f916e789252c
+    runtimeClassName: nvidia
+    schedulerName: hami-scheduler
