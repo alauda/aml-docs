@@ -7,6 +7,23 @@ weight: 60
 These notes summarize DSPO changes that affect the Alauda AI Platform
 integration. For upstream changes, see the [OpenDataHub DSPO project](https://github.com/opendatahub-io/data-science-pipelines-operator/releases).
 
+## v2.15.5
+
+- DSPO v2.15.5 supports `amd64` and `arm64` and is delivered through the OLM
+  `stable` channel.
+- A `DataSciencePipelinesApplication` now defaults `podToPodTLS` to `false`.
+  Clusters that require pod-to-pod TLS must set `podToPodTLS: true` on the
+  DSPA before or during the upgrade.
+- Optional `services/proxy` ingress stays fail-closed unless it is explicitly
+  enabled with single-host CIDRs. Gateway Pod ingress remains the default path
+  for KFP REST and ML Metadata traffic.
+- Workspace discovery uses the existing AML namespace owner, editor, and viewer
+  roles. The operator no longer creates a per-DSPA `services/proxy` viewer role.
+- The operator image runs as a non-root distroless image. Runtime images for
+  the API server, persistence agent, scheduled-workflow controller, launcher,
+  driver, workflow controller, Argo executor, ML Metadata store, and metadata
+  envoy are updated with this release.
+
 ## Current documented release
 
 - DSPO is delivered and upgraded through OLM.

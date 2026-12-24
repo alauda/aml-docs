@@ -17,8 +17,8 @@ DSPA configuration, see [Create a Data Science Pipelines Application](../../pipe
 - Confirm the target DSPO version is available in the `stable` channel for the
   destination cluster.
 - Read the target release notes and check the supported ACP, Kubernetes, and
-  architecture matrix. DSPO v2.15.4 supports `amd64` and `arm64`; ACP 4.1 and
-  4.2 are declared support and ACP 4.3 was used for the release E2E tests.
+  architecture matrix. DSPO v2.15.5 supports `amd64` and `arm64`. ACP 4.1
+  through 4.5 are in the expected compatibility range.
 - Back up the external MySQL database and S3-compatible object-storage bucket
   used by every production DSPA. A DSPO operator upgrade does not replace these
   backends, but a backup is required before any component or schema migration.

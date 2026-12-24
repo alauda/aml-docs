@@ -29,7 +29,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
-| Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
+| Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.5                          |
 | Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v2.3.18-1                        |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
 | Label Studio                                 | Helm Chart     | v1.21.0-2                          | v1.21.0-2                        |
@@ -75,7 +75,7 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.5                          |
 | Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.5                          |
-| Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
+| Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.5                          |
 | Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v2.3.18-1                        |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
 | Label Studio                                 | Helm Chart     | v1.21.0-2                          | v1.21.0-2                        |
