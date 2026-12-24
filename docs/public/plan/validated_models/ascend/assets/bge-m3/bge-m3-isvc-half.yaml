@@ -11,6 +11,8 @@ metadata:
     modelFormat: transformers
 spec:
   predictor:
+    annotations:
+      huawei.com/vnpu-mode: hami-core
     deploymentStrategy:
       type: Recreate
     maxReplicas: 1
@@ -28,8 +30,8 @@ spec:
         name: transformers
         version: '1'
       resources:
-        limits: {cpu: "4", memory: 16Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "12288"}
-        requests: {cpu: "2", memory: 8Gi, ephemeral-storage: 4Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "12288"}
+        limits: {cpu: "4", memory: 16Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "10763", huawei.com/Ascend310P-core: "50"}
+        requests: {cpu: "2", memory: 8Gi, ephemeral-storage: 4Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "10763", huawei.com/Ascend310P-core: "50"}
       runtime: bge-m3-mis-tei-310p
       storageUri: oci://docker.io/alaudadockerhub/modelcar-bge-m3@sha256:23d317a7820af873334a4a02609f4f8bff42c986ed66cadde751f916e789252c
     runtimeClassName: ascend

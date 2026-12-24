@@ -11,7 +11,7 @@ i18n:
 Use **BAAI/bge-m3** to encode queries and document passages through the MaaS
 `POST /v1/embeddings` endpoint. Each text produces one 1,024-dimensional dense
 vector. The tests used one Ascend 310P3 with one KServe replica at a time.
-They covered both a HAMi hardware partition and the full NPU.
+They covered both a HAMi software slice and the full NPU.
 
 ## Validated configuration
 
@@ -21,7 +21,7 @@ They covered both a HAMi hardware partition and the full NPU.
 | Encoder | XLM-RoBERTa, 24 layers, about 568 million parameters |
 | Hardware | ARM64, Atlas 300I Pro, 310P3, driver 25.5.0 |
 | Engine | mis-tei 26.0.0, TEI router 1.9.3, FP16, CLS pooling |
-| Scheduler | HAMi 2.11.0, Ascend device plugin 1.4.1, template mode |
+| Scheduler | HAMi Operator 2.11.0, Ascend device plugin Operator 1.4.1, node configured for soft slicing |
 | Input limit | 8,192 tokens per text including special tokens, automatic truncation disabled |
 | `--max-client-batch-size` | 32 texts per request |
 | `--max-concurrent-requests` | 512 inputs across outstanding requests |
@@ -37,15 +37,18 @@ local object precedence.
 
 Choose **one** service manifest. Both create an `InferenceService` named `bge-m3`.
 
-| Download | Resources per replica | Device visible to the engine |
+| Download | NPU resources per replica | How to verify the allocation |
 |---|---|---|
-| [Half-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc-half.yaml) | One `huawei.com/Ascend310P` and `12288` for `huawei.com/Ascend310P-memory` in both requests and limits | `vir04`, 4 of 8 AI cores, 10,762 MiB |
-| [Full-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc.yaml) | One `huawei.com/Ascend310P` with the memory and core keys omitted | 8 AI cores, 21,525 MiB |
+| [Half-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc-half.yaml) | One `huawei.com/Ascend310P`, `10763` MiB of `huawei.com/Ascend310P-memory` and a `huawei.com/Ascend310P-core` value of `50` | Check `NPU_MEM_QUOTA=10763`, `NPU_PRIORITY=50` and the `libvnpu.so` preload. |
+| [Full-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc.yaml) | One `huawei.com/Ascend310P` with the memory and core keys omitted | Check the full 21,527 MiB allocation and that `NPU_PRIORITY` is unset. |
 
-The 12,288 MiB request selects the hardware template. On the full NPU, HAMi
-added a memory value of `21527` to the Pod even though the service omitted
-the memory key. The driver reports usable memory inside each container. Check the actual template and available
-memory before sizing a workload. The half-NPU test ran with the rest of the card idle.
+The soft slice uses half of the 21,527 MiB registered by HAMi, rounded down.
+A core value of 50 sets a relative scheduling weight. The workload can use
+the physical device while the rest of the card is idle. This test did not
+measure two competing workloads or guarantee a fixed share of throughput.
+The driver can show the physical capacity of 21,525 MiB in either container.
+On this node both containers preloaded `libvnpu.so`. Use the HAMi memory
+limit, Pod allocation and priority to distinguish the two configurations.
 
 ### Obtain the images
 
@@ -69,8 +72,17 @@ digests, update the registry paths in the runtime image and the service's
 
 Use a cluster with KServe ModelCar support, the `ascend` RuntimeClass and
 `hami-scheduler`. Confirm that the HAMi Ascend device plugin manages the NPU,
-that the scheduler handles the target namespace and that the node supports
-the selected template. Only one device plugin should advertise the 310P3.
+that the scheduler handles the target namespace and that only one device
+plugin advertises the 310P3.
+
+For the half-NPU service, check the node annotation `hami-vnpu-core=true`.
+The manifest sets `huawei.com/vnpu-mode: hami-core` under
+`spec.predictor.annotations`. Ask the administrator to confirm the
+[Ascend slicing mode](https://docs.alauda.io/hami/2.11/operations/configure-ascend-slicing-mode.html)
+and [driver and CANN compatibility](https://docs.alauda.io/hami/2.11/reference/compatibility.html).
+The tested image provides CANN 9.0.0. The full-NPU manifest omits the
+slicing annotation. When changing allocations, wait for the previous Pod
+to release its device and verify the replacement Pod before testing.
 
 Set `NAMESPACE` to your project namespace. For a half NPU, change `SERVICE` to
 `bge-m3-isvc-half.yaml` before running these commands.
@@ -85,10 +97,49 @@ kubectl -n "$NAMESPACE" exec "$pod" -c kserve-container -- npu-smi info
 kubectl get --raw "/api/v1/namespaces/$NAMESPACE/pods/$pod:8080/proxy/info" | jq
 ```
 
+For the half-NPU service, also verify the runtime settings inside the engine.
+
+```bash
+kubectl -n "$NAMESPACE" exec "$pod" -c kserve-container -- sh -c '
+  test "$NPU_MEM_QUOTA" = 10763 &&
+  test "$NPU_PRIORITY" = 50 &&
+  grep -F /hami-vnpu-core/libvnpu.so /etc/ld.so.preload'
+```
+
 The runtime waits up to 120 seconds for ModelCar files under `/mnt/models`.
 It links them into a writable temporary directory for weight conversion. KServe
 appends the three service arguments listed above. Check their values in `/info`,
 along with `max_input_length=8192` and `auto_truncate=false`.
+
+### Deploy from the console
+
+The administrator can install the [two Hardware Profiles](/plan/validated_models/ascend/assets/bge-m3/bge-m3-hardware-profiles.yaml)
+in `kube-public`. Check for existing names and adjust the memory limit for the
+registered capacity on your node. These profiles set the resource requests
+and limits. The service manifest also needs the scheduling settings.
+
+1. Open **Model Serving → Catalog** and select **BAAI/bge-m3** from the
+   appropriate source. Choose **Deploy Service → Inference Service**.
+   Confirm that the prefilled URI points to the intended ModelCar. This
+   path creates a URI connection when you submit the service.
+2. Alternatively, create an **OCI Container Registry** connection with
+   **Pull** access in the target namespace. In **Inference Service**, choose
+   **Connection**, select the registry and enter only the relative path
+   `mlops/modelcar-bge-m3:2.10`. The resulting service references this
+   connection under `spec.predictor.imagePullSecrets`.
+3. Select `bge-m3-mis-tei-310p`, **Standard**, **Recreate**, one replica and
+   `hami-half` or `hami-full` under **Deployment Resources**.
+4. Open **YAML** before deploying. Compare the predictor with the downloaded
+   example. Preserve the connection, URI and pull secret generated by the
+   console. Set `runtimeClassName: ascend`, `schedulerName: hami-scheduler`
+   and the three model arguments. Add the `hami-core` annotation only for
+   the soft slice. Use the same resource requests and limits as the example.
+
+An external Harbor registry can serve the model. The validation used a
+public project with anonymous pulls. The node must trust the registry CA.
+The catalog controller checks the registry separately and may report a
+certificate error even if the node can pull the image. Confirm the digest
+of both `modelcar-init` and `modelcar` in the running Pod.
 
 ## Verify through MaaS
 
@@ -117,35 +168,44 @@ with the same checkpoint. Retrieval quality depends on your corpus and queries.
 
 ## Throughput and latency
 
-A remote AIPerf 0.12.0 client sent requests through MaaS. Each workload had
+AIPerf 0.12.0 ran in an ARM64 container on the NPU node, using host networking
+and the MaaS HTTPS endpoint. The client had a limit of 12 CPU cores, 16 GiB of
+memory and six workers. It used no NPU resources. Each workload had
 a 300-second warm-up followed by 300 seconds per concurrency level. Queries
 used one text per request targeting 64 tokens. Indexing used 32 texts per
 request targeting 512 tokens each. Throughput counts individual texts.
 P99 measures an entire request, including the network round trip.
 
-| Workload | Concurrency | Half NPU texts/s | Full NPU texts/s | Half NPU P99 (ms) | Full NPU P99 (ms) |
+| Workload | Concurrency | Soft slice texts/s | Full NPU texts/s | Soft slice P99 (ms) | Full NPU P99 (ms) |
 |---|---:|---:|---:|---:|---:|
-| Short query | 1 | 8.30 | 8.13 | 168.68 | 164.94 |
-| Short query | 4 | 45.17 | 45.44 | 122.43 | 122.04 |
-| Short query | 16 | 107.98 | 136.58 | 194.04 | 154.13 |
-| Short query | 32 | 119.54 | 204.37 | 355.99 | 228.48 |
-| Indexing | 1 | 13.87 | 22.90 | 2479.15 | 1688.19 |
-| Indexing | 2 | 16.07 | 30.01 | 4939.10 | 2764.02 |
-| Indexing | 4 | 16.25 | 34.14 | 9989.59 | 5067.10 |
+| Short query | 1 | 35.50 | 35.07 | 38.09 | 38.86 |
+| Short query | 4 | 74.81 | — | 70.91 | — |
+| Short query | 16 | 172.36 | 170.36 | 134.13 | 131.97 |
+| Short query | 32 | 212.31 | 207.84 | 201.64 | 196.50 |
+| Indexing | 1 | 30.05 | 29.71 | 1253.00 | 1263.91 |
+| Indexing | 2 | 33.62 | 33.01 | 2524.09 | 2542.68 |
+| Indexing | 4 | 35.10 | 34.90 | 4634.67 | 4833.76 |
 
-At four concurrent queries, both allocations handled about 45 texts/s with a
-P99 near 122 ms. At 32 concurrent queries, the full NPU delivered 71% more
-throughput than the half NPU. For indexing on a half NPU, start with two
-concurrent batches. Increasing concurrency to four added about 1% throughput
-and doubled request P99.
+With the rest of the NPU idle, the soft slice handled 212 queries/s at
+concurrency 32. The full NPU handled 208 queries/s. Test with your other
+workloads running before sizing a shared deployment.
 
-Each row uses one complete, error-free window per allocation. Five earlier
-windows, including one warm-up, had seven HTTP 401 responses in total and
-were repeated. Check gateway authentication under sustained load.
+For indexing, start with two concurrent batches. On the soft slice, increasing
+concurrency from two to four added 4% throughput and increased batch P99
+from 2.52 to 4.63 seconds. At four concurrent batches, encoding a million
+passages would take about 7.9 hours on the slice or 8.0 hours on the full
+NPU, excluding parsing, retries, writes and index construction.
 
-During full-NPU indexing at concurrency four, the device reached 99 °C.
-The driver reported a healthy device and the temperature fell to 63 °C after
-the load stopped. Check cooling and monitor temperature during long indexing jobs.
+All nine full-NPU runs at query concurrency four included HTTP 401 responses
+(12 in 199,904 requests). The table
+omits that result and uses only complete, error-free windows. Across
+all measured attempts, including retries, **17 of 714,768 requests** with
+a valid key returned HTTP 401. Warm-ups had 7 additional 401 responses.
+Check gateway authentication under sustained load before rollout.
+
+The highest temperatures sampled during testing were 97 °C on the soft slice
+and 96 °C on the full NPU. Check cooling and monitor device health during
+long indexing jobs.
 
 ## Check metering
 
