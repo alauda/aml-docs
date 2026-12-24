@@ -1,0 +1,163 @@
+---
+weight: 90
+i18n:
+  title:
+    en: BGE-M3
+    zh: BGE-M3
+---
+
+# BGE-M3
+
+Use **BAAI/bge-m3** to encode queries and document passages through the MaaS
+`POST /v1/embeddings` endpoint. Each text produces one 1,024-dimensional dense
+vector. The tests used one Ascend 310P3 with one KServe replica at a time.
+They covered both a HAMi hardware partition and the full NPU.
+
+## Validated configuration
+
+| Setting | Value |
+|---|---|
+| Checkpoint | ModelScope `BAAI/bge-m3` at `a46a13810c9d7f876fccd8d7017512ebc265d2c1` |
+| Encoder | XLM-RoBERTa, 24 layers, about 568 million parameters |
+| Hardware | ARM64, Atlas 300I Pro, 310P3, driver 25.5.0 |
+| Engine | mis-tei 26.0.0, TEI router 1.9.3, FP16, CLS pooling |
+| Scheduler | HAMi 2.11.0, Ascend device plugin 1.4.1, template mode |
+| Input limit | 8,192 tokens per text including special tokens, automatic truncation disabled |
+| `--max-client-batch-size` | 32 texts per request |
+| `--max-concurrent-requests` | 512 inputs across outstanding requests |
+| `--max-batch-tokens` | 32,768 tokens per inference batch |
+
+## Download the runtime and service manifests
+
+The cluster administrator installs the [BGE-M3 runtime YAML](/plan/validated_models/ascend/assets/bge-m3/bge-m3-runtime.yaml)
+once. The **Serving Runtimes** page lists the cluster-scoped
+`ClusterServingRuntime` named `bge-m3-mis-tei-310p`. Check for an existing
+`ServingRuntime` with the same name in the target namespace. KServe gives that
+local object precedence.
+
+Choose **one** service manifest. Both create an `InferenceService` named `bge-m3`.
+
+| Download | Resources per replica | Device visible to the engine |
+|---|---|---|
+| [Half-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc-half.yaml) | One `huawei.com/Ascend310P` and `12288` for `huawei.com/Ascend310P-memory` in both requests and limits | `vir04`, 4 of 8 AI cores, 10,762 MiB |
+| [Full-NPU service](/plan/validated_models/ascend/assets/bge-m3/bge-m3-isvc.yaml) | One `huawei.com/Ascend310P` with the memory and core keys omitted | 8 AI cores, 21,525 MiB |
+
+The 12,288 MiB request selects the hardware template. On the full NPU, HAMi
+added a memory value of `21527` to the Pod even though the service omitted
+the memory key. The driver reports usable memory inside each container. Check the actual template and available
+memory before sizing a workload. The half-NPU test ran with the rest of the card idle.
+
+### Obtain the images
+
+The runtime uses Huawei's ARM64 mis-tei image from SWR. To stage the tested
+image for a private registry, pull it by digest. The corresponding tag is
+`26.0.0-310p-openeuler24.03-py3.11`.
+
+```bash
+docker pull --platform linux/arm64 swr.cn-south-1.myhuaweicloud.com/ascendhub/mis-tei@sha256:5e9fdd001e7e6e61824a03d8422d5845d96432a1d44de38d69133d7899c47ec8
+skopeo inspect --raw docker://docker.io/alaudadockerhub/modelcar-bge-m3:2.10 | sha256sum
+# Expected ModelCar index digest
+# 23d317a7820af873334a4a02609f4f8bff42c986ed66cadde751f916e789252c
+```
+
+The service pins the ModelCar by index digest. The validation used a mirror
+of this image. If you mirror the images, preserve the multi-platform index and
+digests, update the registry paths in the runtime image and the service's
+`spec.predictor.model.storageUri`, and configure pull credentials as needed.
+
+## Deploy
+
+Use a cluster with KServe ModelCar support, the `ascend` RuntimeClass and
+`hami-scheduler`. Confirm that the HAMi Ascend device plugin manages the NPU,
+that the scheduler handles the target namespace and that the node supports
+the selected template. Only one device plugin should advertise the 310P3.
+
+Set `NAMESPACE` to your project namespace. For a half NPU, change `SERVICE` to
+`bge-m3-isvc-half.yaml` before running these commands.
+
+```bash
+SERVICE=bge-m3-isvc.yaml
+kubectl apply -f bge-m3-runtime.yaml
+kubectl -n "$NAMESPACE" apply -f "$SERVICE"
+kubectl -n "$NAMESPACE" wait '--for=jsonpath={.status.conditions[?(@.type=="Ready")].status}=True' inferenceservice/bge-m3 --timeout=20m
+pod=$(kubectl -n "$NAMESPACE" get pod -l serving.kserve.io/inferenceservice=bge-m3 -o jsonpath='{.items[0].metadata.name}')
+kubectl -n "$NAMESPACE" exec "$pod" -c kserve-container -- npu-smi info
+kubectl get --raw "/api/v1/namespaces/$NAMESPACE/pods/$pod:8080/proxy/info" | jq
+```
+
+The runtime waits up to 120 seconds for ModelCar files under `/mnt/models`.
+It links them into a writable temporary directory for weight conversion. KServe
+appends the three service arguments listed above. Check their values in `/info`,
+along with `max_input_length=8192` and `auto_truncate=false`.
+
+## Verify through MaaS
+
+[Enable the service for MaaS and publish the model](../../../deploy/maas/administrator.mdx)
+with client model name `bge-m3` and the new service as its only upstream.
+Check that the upstream is healthy. Use a [subscription API key](../../../deploy/maas/user.mdx)
+for this model. Set `MAAS_URL` to the gateway origin and supply `MAAS_API_KEY`
+through your secret manager.
+
+```bash
+printf 'Authorization: Bearer %s\n' "$MAAS_API_KEY" |
+  curl -fsS "$MAAS_URL/v1/embeddings" -H @- \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"bge-m3","input":["How do I publish a model?","如何发布模型？"]}' |
+  jq '{model, vectors: [.data[] | {index, dimensions: (.embedding | length)}], usage}'
+```
+
+Expect two vectors in input order, with indices 0 and 1 and 1,024 values each.
+The response reports equal `usage.prompt_tokens` and `usage.total_tokens`.
+With this configuration, 32 texts in one request and a single 8,192-token text
+both succeeded. A batch of 33 and a single 8,193-token text each returned HTTP 422.
+
+On both allocations, the minimum cosine similarity to the FP32 reference was
+**0.999975** across 50 English and Chinese texts. This checks vector agreement
+with the same checkpoint. Retrieval quality depends on your corpus and queries.
+
+## Throughput and latency
+
+A remote AIPerf 0.12.0 client sent requests through MaaS. Each workload had
+a 300-second warm-up followed by 300 seconds per concurrency level. Queries
+used one text per request targeting 64 tokens. Indexing used 32 texts per
+request targeting 512 tokens each. Throughput counts individual texts.
+P99 measures an entire request, including the network round trip.
+
+| Workload | Concurrency | Half NPU texts/s | Full NPU texts/s | Half NPU P99 (ms) | Full NPU P99 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Short query | 1 | 8.30 | 8.13 | 168.68 | 164.94 |
+| Short query | 4 | 45.17 | 45.44 | 122.43 | 122.04 |
+| Short query | 16 | 107.98 | 136.58 | 194.04 | 154.13 |
+| Short query | 32 | 119.54 | 204.37 | 355.99 | 228.48 |
+| Indexing | 1 | 13.87 | 22.90 | 2479.15 | 1688.19 |
+| Indexing | 2 | 16.07 | 30.01 | 4939.10 | 2764.02 |
+| Indexing | 4 | 16.25 | 34.14 | 9989.59 | 5067.10 |
+
+At four concurrent queries, both allocations handled about 45 texts/s with a
+P99 near 122 ms. At 32 concurrent queries, the full NPU delivered 71% more
+throughput than the half NPU. For indexing on a half NPU, start with two
+concurrent batches. Increasing concurrency to four added about 1% throughput
+and doubled request P99.
+
+Each row uses one complete, error-free window per allocation. Five earlier
+windows, including one warm-up, had seven HTTP 401 responses in total and
+were repeated. Check gateway authentication under sustained load.
+
+During full-NPU indexing at concurrency four, the device reached 99 °C.
+The driver reported a healthy device and the temperature fell to 63 °C after
+the load stopped. Check cooling and monitor temperature during long indexing jobs.
+
+## Check metering
+
+In a separate check on each allocation, three requests containing 1, 32 and
+17 texts added 9, 937 and 832 input tokens, respectively. The engine, gateway
+and subscription agreed on **1,778 input tokens**. At the test rate of CNY 2
+per million input tokens, the reported cost increased by **CNY 0.003556**
+per check. An anonymous request and an authenticated batch of 33 texts
+added no usage or cost.
+
+To repeat this check, isolate traffic to the subscription and upstream within
+one priced hour. Compare the [MaaS report](../../../deploy/maas/pricing_and_billing.mdx)
+and subscription usage before and after the successful calls. Wait for the
+totals to stabilize, send the rejected requests and verify that the totals
+remain unchanged. Use the price configured for your upstream.

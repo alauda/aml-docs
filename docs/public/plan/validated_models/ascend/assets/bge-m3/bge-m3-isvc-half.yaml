@@ -1,0 +1,36 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: bge-m3
+  labels:
+    maas.alauda.io/available: "true"
+    networking.kserve.io/visibility: cluster-local
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+    serving.kserve.io/autoscalerClass: none
+    modelFormat: transformers
+spec:
+  predictor:
+    deploymentStrategy:
+      type: Recreate
+    maxReplicas: 1
+    minReplicas: 1
+    model:
+      # KServe appends these flags to the runtime arguments.
+      args:
+        - --max-client-batch-size
+        - '32'
+        - --max-concurrent-requests
+        - '512'
+        - --max-batch-tokens
+        - '32768'
+      modelFormat:
+        name: transformers
+        version: '1'
+      resources:
+        limits: {cpu: "4", memory: 16Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "12288"}
+        requests: {cpu: "2", memory: 8Gi, ephemeral-storage: 4Gi, huawei.com/Ascend310P: 1, huawei.com/Ascend310P-memory: "12288"}
+      runtime: bge-m3-mis-tei-310p
+      storageUri: oci://docker.io/alaudadockerhub/modelcar-bge-m3@sha256:23d317a7820af873334a4a02609f4f8bff42c986ed66cadde751f916e789252c
+    runtimeClassName: ascend
+    schedulerName: hami-scheduler
