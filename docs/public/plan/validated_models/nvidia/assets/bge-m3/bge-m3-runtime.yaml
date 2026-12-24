@@ -8,6 +8,8 @@ spec:
     nvidia.com/use-gputype: '4090'
   containers:
   - args:
+    # modelcar-init checks the image. The sidecar creates /mnt/models later.
+    # Wait for the two files before starting TEI, then forward all arguments.
     - |
       for i in {1..120}; do
         if [[ -r /mnt/models/config.json && -r /mnt/models/pytorch_model.bin ]]; then
@@ -17,7 +19,7 @@ spec:
       done
       echo "ModelCar files unavailable in /mnt/models after 120s" >&2
       exit 1
-    - tei
+    - tei  # bash -c uses this as $0. The remaining args become "$@".
     - --model-id
     - /mnt/models
     - --served-model-name
@@ -27,8 +29,6 @@ spec:
     - --pooling
     - cls
     - --auto-truncate=false
-    - --max-batch-tokens
-    - '32768'
     - --hostname
     - 0.0.0.0
     - --port
@@ -58,6 +58,7 @@ spec:
         port: 8080
       periodSeconds: 10
       timeoutSeconds: 5
+    # The InferenceService sets the actual allocation for each run.
     resources:
       limits:
         cpu: '4'

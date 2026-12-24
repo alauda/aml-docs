@@ -22,8 +22,9 @@ It covered dense vectors only. Sparse retrieval and multi-vector scoring were ou
 | Encoder | XLM-RoBERTa, 24 layers, about 568 million parameters |
 | Runtime | TEI 1.10.1 for NVIDIA Ada, FP16, CLS pooling |
 | Input limit | 8,192 tokens per text including special tokens, automatic truncation disabled |
-| Request limits | 32 texts per request, 512 concurrent requests |
-| Server batching | 32,768 tokens per inference batch |
+| `--max-client-batch-size` | 32 texts per client request |
+| `--max-concurrent-requests` | 512 concurrent inputs. Each text in a batch uses one slot. |
+| `--max-batch-tokens` | 32,768 tokens per inference batch |
 | GPU allocation | HAMi with 50% compute and 12,282 MiB, or 100% compute and 24,564 MiB |
 
 ## Deploy
@@ -39,6 +40,17 @@ Download both files to the same directory.
 |---|---|
 | [bge-m3-runtime.yaml](/plan/validated_models/nvidia/assets/bge-m3/bge-m3-runtime.yaml) | Cluster administrator installs the TEI `ClusterServingRuntime` once. |
 | [bge-m3-isvc.yaml](/plan/validated_models/nvidia/assets/bge-m3/bge-m3-isvc.yaml) | Deploy one replica in a namespace with sufficient GPU quota. |
+
+The runtime waits up to 120 seconds for `config.json` and `pytorch_model.bin`
+to become readable under `/mnt/models`. The ModelCar init container checks the
+image, but the sidecar creates the link to the model directory when it starts.
+The loop starts TEI as soon as both files are readable.
+
+KServe appends `spec.predictor.model.args` from the InferenceService to the
+runtime arguments. Both GPU allocations use the same three flags above.
+After startup, check the predictor's `/info` response for
+`max_client_batch_size=32`, `max_concurrent_requests=512` and
+`max_batch_tokens=32768`. The per-text limit of 8,192 comes from the model.
 
 The manifests pin the TEI image and the ModelCar by digest. The tested cluster
 used a local mirror of `docker.io/alaudadockerhub/modelcar-bge-m3:2.10`.

@@ -18,6 +18,14 @@ spec:
     maxReplicas: 1
     minReplicas: 1
     model:
+      # KServe appends these flags to the runtime arguments for both GPU sizes.
+      args:
+        - --max-client-batch-size
+        - '32'
+        - --max-concurrent-requests
+        - '512'
+        - --max-batch-tokens
+        - '32768'
       modelFormat:
         name: transformers
         version: '1'
