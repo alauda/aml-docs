@@ -692,7 +692,7 @@ The `alaudadockerhub` organization also publishes other ModelCar images that are
 
 ### Method 2: two steps, when the target cannot reach Docker Hub
 
-Use this for an offline or air-gapped environment. Copy the image to a local OCI layout directory first, move that directory to the target environment, then copy from it into Harbor.
+Use this for an offline or air-gapped environment. Copy the image to a local OCI layout directory first, move that directory to the target environment, then copy from it into Harbor. For a scripted workflow with pinned digests, local blob verification, resumable downloads, and interactive or non-interactive imports, see [Import ModelCar Images in Offline Environments](../deploy/inference_service/guides/offline_modelcar_import.mdx).
 
 Step 1, on a machine with Docker Hub access:
 
