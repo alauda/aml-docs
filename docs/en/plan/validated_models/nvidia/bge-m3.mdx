@@ -1,0 +1,137 @@
+---
+weight: 90
+i18n:
+  title:
+    en: BGE-M3
+    zh: BGE-M3
+---
+
+# BGE-M3
+
+Use **BAAI/bge-m3** for dense text embeddings through the MaaS
+`POST /v1/embeddings` endpoint. Each input returns a 1,024-dimensional vector.
+The validation covered one NVIDIA GeForce RTX 4090 with a single KServe
+`InferenceService` running Hugging Face Text Embeddings Inference (TEI).
+It covered dense vectors only. Sparse retrieval and multi-vector scoring were outside the test.
+
+## Validated configuration
+
+| Setting | Value |
+|---|---|
+| Checkpoint | ModelScope `BAAI/bge-m3` at `a46a13810c9d7f876fccd8d7017512ebc265d2c1` |
+| Encoder | XLM-RoBERTa, 24 layers, about 568 million parameters |
+| Runtime | TEI 1.10.1 for NVIDIA Ada, FP16, CLS pooling |
+| Input limit | 8,192 tokens per text including special tokens, automatic truncation disabled |
+| `--max-client-batch-size` | 32 texts per client request |
+| `--max-concurrent-requests` | 512 concurrent inputs. Each text in a batch uses one slot. |
+| `--max-batch-tokens` | 32,768 tokens per inference batch |
+| GPU allocation | HAMi with 50% compute and 12,282 MiB, or 100% compute and 24,564 MiB |
+
+## Deploy
+
+Use an amd64 node with an RTX 4090, the `nvidia` runtime class, the
+`hami-scheduler` scheduler and KServe ModelCar support. The example uses the
+HAMi resource names shown in the service manifest. Check them against your node's
+allocatable resources before deploying.
+
+Download both files to the same directory.
+
+| Manifest | Purpose |
+|---|---|
+| [bge-m3-runtime.yaml](/plan/validated_models/nvidia/assets/bge-m3/bge-m3-runtime.yaml) | Cluster administrator installs the TEI `ClusterServingRuntime` once. |
+| [bge-m3-isvc.yaml](/plan/validated_models/nvidia/assets/bge-m3/bge-m3-isvc.yaml) | Deploy one replica in a namespace with sufficient GPU quota. |
+
+The runtime waits up to 120 seconds for `config.json` and `pytorch_model.bin`
+to become readable under `/mnt/models`. The ModelCar init container checks the
+image, but the sidecar creates the link to the model directory when it starts.
+The loop starts TEI as soon as both files are readable.
+
+KServe appends `spec.predictor.model.args` from the InferenceService to the
+runtime arguments. Both GPU allocations use the same three flags above.
+After startup, check the predictor's `/info` response for
+`max_client_batch_size=32`, `max_concurrent_requests=512` and
+`max_batch_tokens=32768`. The per-text limit of 8,192 comes from the model.
+
+The manifests pin the TEI image and the ModelCar by digest. The tested cluster
+used a local mirror of `docker.io/alaudadockerhub/modelcar-bge-m3:2.10`.
+If you mirror the image, preserve the index digest below and update
+`spec.predictor.model.storageUri` to point to your registry. Configure pull
+credentials in the target namespace if the registry requires them.
+
+```bash
+skopeo inspect --raw docker://docker.io/alaudadockerhub/modelcar-bge-m3:2.10 | sha256sum
+# Expected index digest
+# 23d317a7820af873334a4a02609f4f8bff42c986ed66cadde751f916e789252c
+```
+
+The service requests the full GPU by default. To reproduce the half-GPU run,
+set both `nvidia.com/gpucores` and `nvidia.com/gpumem-percentage` to `"50"` in
+the service's resource requests and limits. Keep `nvidia.com/gpualloc` at `"1"`.
+Run the two configurations separately. Set `NAMESPACE` to your target namespace.
+
+```bash
+kubectl apply -f bge-m3-runtime.yaml
+kubectl -n "$NAMESPACE" apply -f bge-m3-isvc.yaml
+kubectl -n "$NAMESPACE" wait --for=condition=Ready inferenceservice/bge-m3 --timeout=20m
+```
+
+## Verify through MaaS
+
+[Enable the service for MaaS and publish the model](../../../deploy/maas/administrator.mdx)
+with client model name `bge-m3` and the new service as its only upstream.
+Check that the upstream is healthy. Use a [subscription API key](../../../deploy/maas/user.mdx)
+for this model. Set `MAAS_URL` to the gateway origin and supply `MAAS_API_KEY`
+through your secret manager.
+
+```bash
+printf 'Authorization: Bearer %s\n' "$MAAS_API_KEY" |
+  curl -fsS "$MAAS_URL/v1/embeddings" -H @- \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"bge-m3","input":["How do I publish a model?","如何发布模型？"]}' |
+  jq '{model, vectors: [.data[] | {index, dimensions: (.embedding | length)}], usage}'
+```
+
+Expect two vectors in input order, with indices 0 and 1 and 1,024 values each.
+The response reports equal `usage.prompt_tokens` and `usage.total_tokens`.
+With this configuration, 32 texts in one request and a single 8,192-token text
+both succeeded. A batch of 33 and a single 8,193-token text each returned HTTP 422.
+
+On both allocations, the minimum cosine similarity to the FP32 reference was
+**0.999978** across 50 English and Chinese texts. This checks vector agreement
+with the same checkpoint. Retrieval quality depends on your corpus and queries.
+
+## Throughput and latency
+
+AIPerf 0.12.0 ran on the GPU host and sent requests through MaaS. Each workload
+had a five-minute warm-up followed by five minutes per concurrency level.
+Short queries used one text per request targeting 64 tokens. Indexing used
+32 texts per request targeting 512 tokens each. Throughput counts individual
+texts and P99 measures the latency of an entire request.
+
+| Workload | Concurrent requests | Half GPU texts/s | Full GPU texts/s | Half GPU P99 (ms) | Full GPU P99 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Short query | 1 | 64.81 | 63.87 | 18.10 | 19.67 |
+| Short query | 4 | 151.04 | 150.89 | 29.91 | 30.94 |
+| Short query | 16 | 358.39 | 357.58 | 82.36 | 80.16 |
+| Short query | 32 | 413.15 | 411.72 | 130.15 | 129.34 |
+| Indexing | 1 | 260.56 | 259.93 | 127.35 | 128.34 |
+| Indexing | 2 | 341.61 | 338.20 | 189.49 | 212.04 |
+| Indexing | 4 | 347.11 | 346.84 | 461.00 | 461.75 |
+
+For indexing on the full GPU, increasing concurrency from two to four raised
+throughput by 2.6% while P99 rose from 212 to 462 ms. Start at two if tail
+latency matters. The half-GPU run had no competing GPU workload. Measure again
+if other services share the card.
+
+Each row uses one error-free window per allocation. Four earlier measurement
+windows and one warm-up each had one HTTP 401 at the gateway and were repeated.
+These measurements describe throughput during successful runs.
+
+## Check metering
+
+In a separate full-GPU check, 100 requests with 20 texts of 500 tokens each
+added exactly 1,000,000 input tokens. The engine, gateway and subscription
+reported the same increase. The reported cost increased by exactly one million
+times the configured per-token rate. To repeat the check, compare the same
+subscription and upstream before and after the requests, within one priced hour.
+Allow time for usage to appear in the [MaaS report](../../../deploy/maas/pricing_and_billing.mdx).

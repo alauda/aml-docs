@@ -1,0 +1,104 @@
+# Cluster-wide runtime for the NVIDIA RTX 4090 with HAMi.
+apiVersion: serving.kserve.io/v1alpha1
+kind: ClusterServingRuntime
+metadata:
+  name: bge-m3-tei-rtx4090
+spec:
+  annotations:
+    nvidia.com/use-gputype: '4090'
+  containers:
+  - args:
+    # modelcar-init checks the image. The sidecar creates /mnt/models later.
+    # Wait for the two files before starting TEI, then forward all arguments.
+    - |
+      for i in {1..120}; do
+        if [[ -r /mnt/models/config.json && -r /mnt/models/pytorch_model.bin ]]; then
+          exec /entrypoint.sh "$@"
+        fi
+        sleep 1
+      done
+      echo "ModelCar files unavailable in /mnt/models after 120s" >&2
+      exit 1
+    - tei  # bash -c uses this as $0. The remaining args become "$@".
+    - --model-id
+    - /mnt/models
+    - --served-model-name
+    - bge-m3
+    - --dtype
+    - float16
+    - --pooling
+    - cls
+    - --auto-truncate=false
+    - --hostname
+    - 0.0.0.0
+    - --port
+    - '8080'
+    command:
+    - /bin/bash
+    - -ec
+    env:
+    - name: HF_HOME
+      value: /tmp/huggingface
+    - name: HUGGINGFACE_HUB_CACHE
+      value: /tmp/huggingface/hub
+    - name: HF_HUB_OFFLINE
+      value: '1'
+    - name: HOME
+      value: /tmp
+    image: ghcr.io/huggingface/text-embeddings-inference@sha256:e8ede1a4110a322063da9ecf6e1f108658da9bd06502015410356ff29eb0731e
+    imagePullPolicy: IfNotPresent
+    name: kserve-container
+    ports:
+    - containerPort: 8080
+      name: http1
+      protocol: TCP
+    readinessProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+    # The InferenceService sets the actual allocation for each run.
+    resources:
+      limits:
+        cpu: '4'
+        memory: 16Gi
+        nvidia.com/gpualloc: 1
+        nvidia.com/gpucores: 100
+        nvidia.com/gpumem-percentage: 100
+      requests:
+        cpu: '2'
+        memory: 8Gi
+        nvidia.com/gpualloc: 1
+        nvidia.com/gpucores: 100
+        nvidia.com/gpumem-percentage: 100
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      runAsNonRoot: true
+      runAsUser: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    startupProbe:
+      failureThreshold: 120
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+    volumeMounts:
+    - mountPath: /tmp
+      name: tei-tmp
+  nodeSelector:
+    kubernetes.io/arch: amd64
+  schedulerName: hami-scheduler
+  supportedModelFormats:
+  - autoSelect: false
+    name: transformers
+    version: '1'
+  volumes:
+  - emptyDir:
+      sizeLimit: 2Gi
+    name: tei-tmp
