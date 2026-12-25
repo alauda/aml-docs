@@ -26,9 +26,9 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Alauda Build of JobSet                       | Operator       | v0.12.0                            | v0.12.0                          |
 | Volcano                                      | Cluster Plugin | v1.12.4                            | v1.15.0                          |
 | MLFlow Operator                              | Operator       | v3.18.1                            | v3.18.1                          |
-| Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.8                          |
-| Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.8                          |
-| Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.8                          |
+| Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.9                          |
+| Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.9                          |
+| Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.9                          |
 | Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
 | Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v2.3.18-1                        |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
@@ -72,9 +72,9 @@ This page lists the currently maintained Alauda AI Platform versions in the comp
 | Alauda Build of JobSet                       | Operator       | v0.12.0                            | v0.12.0                          |
 | Volcano                                      | Cluster Plugin | v1.15.0                            | v1.15.0                          |
 | MLFlow Operator                              | Operator       | v3.18.1                            | v3.18.1                          |
-| Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.8                          |
-| Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.8                          |
-| Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.8                          |
+| Kubeflow Base Operator                       | Operator       | v26.3.5                            | v26.3.9                          |
+| Kubeflow Pipelines Operator                  | Operator       | v26.3.5                            | v26.3.9                          |
+| Kubeflow Trainer Operator                    | Operator       | v26.3.5                            | v26.3.9                          |
 | Data Science Pipelines Operator               | Operator       | v2.15.1                            | v2.15.1                          |
 | Alauda AI Platform Model Registry            | Operator       | v0.3.8-2                           | v2.3.18-1                        |
 | Alauda Build of Llama Stack (2)              | Operator       | v0.9.0                             | Deprecated                       |
