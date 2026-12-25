@@ -14,54 +14,41 @@ published support status.
 ### Improvements
 
 - Publishes the Workbench Operator and `workspace-controller` at `v0.2.5`.
+  `v0.2.4` was not released; upgrade from `v0.2.3`.
 - Pins the Jupyter minimal, Jupyter data science, and code-server data science
   CPU runtime images to `v0.2.4-2`.
+- Adds operator metadata labels for the platform provider type and for amd64
+  and arm64 support.
 - Keeps the existing Workbench custom resource, Workspace, WorkspaceKind, chart,
   and image repository identifiers stable for upgrade compatibility.
+
+### Bug fixes
+
+- Uses the chart image and registry defaults in the Workbench sample and the
+  generated operator bundle.
+- Removes the obsolete Elyra pipeline run-URL redirect and its install option.
+  The pipeline API endpoint is configured manually. Upgrade cleanup still
+  removes any leftover redirect.
+- Validates the selected notebook storage class and certificate admission
+  before installation.
+- Raises the operator manager memory request and limit, and checks upgrades
+  with a server-side dry run before applying changes.
+- Stabilizes Workspace image hooks and removes legacy Elyra volume subpaths
+  from existing Workspace kinds.
 
 ### Security fixes
 
 - Rebuilds the operator and controller with updated Go dependency pins and a
   non-root distroless controller runtime.
+- Removes unused system accounts from the operator image.
 - Refreshes the CPU runtime image inputs with the remediated `v0.2.4-2` images.
 
 ### Upgrade notes
 
 Back up Workbench custom resources, Workspace and WorkspaceKind resources, PVCs,
 and operator configuration before upgrading. Follow [Upgrade Workbench](./upgrade)
-for the `v0.2.4` to `v0.2.5` review. Verify Workbench reconciliation and existing
+for the `v0.2.3` to `v0.2.5` review. Verify Workbench reconciliation and existing
 Workspace Services after the operator upgrade.
-
-### Known limitations
-
-GPU execution still depends on a compatible NVIDIA driver for the CUDA runtime
-used by the selected image. The CPU runtime images do not provide `torch` or
-`tensorflow` unless the selected image's package inventory lists them. Review
-the image table in [Create Workbench](../../workbench/create_workbench.mdx)
-before selecting a runtime.
-
-## v0.2.4
-
-### Improvements
-
-- Publishes the Workbench Operator and `workspace-controller` at `v0.2.4`.
-- Pins the Jupyter minimal, Jupyter data science, and code-server data science
-  CPU runtime images to `v0.2.4-1`.
-- Keeps the existing Workbench custom resource, Workspace, WorkspaceKind, chart,
-  and image repository identifiers stable for upgrade compatibility.
-
-### Security fixes
-
-- Refreshes the CPU runtime image inputs with the remediated `v0.2.4-1` images
-  built from updated OS package and dependency locks.
-
-### Upgrade notes
-
-Back up Workbench custom resources, Workspace and WorkspaceKind resources, PVCs,
-and operator configuration before upgrading. Follow [Upgrade Workbench](./upgrade)
-for the `v0.2.3` to `v0.2.4` review and the separate Cluster Plugin migration
-procedure. Verify Workbench reconciliation and existing Workspace Services
-after the operator upgrade.
 
 ### Known limitations
 
