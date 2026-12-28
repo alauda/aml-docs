@@ -42,7 +42,7 @@ For the general upgrade policy, see [Upgrade Support](../upgrade/upgrade-from-pr
 
 ### **Known Issues**
 
-The following defects are known in Alauda AI Platform 2.10.0. They are scheduled to be fixed in v2.11.0 together with the next release of the affected component.
+The following defects are known in Alauda AI Platform 2.10.0. Unless stated otherwise in the row, they are scheduled to be fixed in v2.11.0 together with the next release of the affected component.
 
 | Issue | Component | Impact | Workaround |
 | --- | --- | --- | --- |
@@ -51,5 +51,6 @@ The following defects are known in Alauda AI Platform 2.10.0. They are scheduled
 | ECO-2045 | KServe | Enabling Router and Scheduler together makes the `InferencePool` creation be rejected, so the deployment fails. | Do not enable Router and Scheduler together. |
 | ECO-2012 | KServe | `llmisvc-controller` restarts repeatedly and the conversion webhook refuses connections, so `LLMInferenceService` operations are unavailable. | Restart the controller to recover temporarily. |
 | ECO-2124 | Envoy AI Gateway | If the gateway starts before the `InferencePool` CRD exists, all `HTTPRoute` resources report `BackendNotFound` and AI gateway routing does not work. | Install the `InferencePool` CRD (enable KServe) before enabling the AI gateway, or restart the gateway pods. |
-| ECO-2043 | Envoy AI Gateway | Per-model `QuotaPolicy` rate limiting does not take effect, so requests that exceed the quota are not rejected. | Use caller-based quotas instead. |
-| ECO-2011 | Envoy AI Gateway | Rate limiting by token and cached-token dimensions does not take effect, so requests that exceed the token budget are not rejected. | Use request-count (RPM) based rate limiting instead. |
+| ECO-2043 | Envoy AI Gateway | Per-model `QuotaPolicy` rate limiting does not take effect, so requests that exceed the quota are not rejected: `envoy-ai-gateway` v1.1.0-1 does not re-translate the gateway when a `QuotaPolicy` is created or changed, and the quota rate-limit service it needs is not deployed by default. | Use caller-based quotas instead (see [Configuring Token Quotas](../deploy/gateway/token_rate_limiting.mdx)). To use a `QuotaPolicy` on v1.1.0-1, deploy the quota rate-limit service described there and restart the AI gateway controller and the gateway proxy pods after creating or editing the policy. |
+| ECO-2011 | Envoy AI Gateway | Token and cached-token rate limiting may not trigger, so requests that exceed the token budget are not rejected. `ai-gateway-controller` v1.1.0-1 can also restart while translating routes (index-out-of-range panic) and leave the gateway configuration out of date. | Use request-count (RPM) based rate limiting instead; fixed in the next AI gateway release. |
+| ECO-2301 | Envoy AI Gateway | On ACP 4.1 with Envoy Gateway 1.5.9 (Envoy 1.35.8), requests the gateway rejects itself hang for several seconds and end as `503 upstream_reset_before_response_started{connection_termination}` instead of failing immediately: `401` for a missing upstream credential, `422` for an invalid request body, and `500` for a `BackendSecurityPolicy` Secret that is missing or lacks the `apiKey` key. Requests are not let through. | Use ACP 4.2 or later (Envoy Gateway 1.8.1+), or an ACP 4.1 Envoy build that includes envoyproxy/envoy#41231. When a request returns `503`, check the Secret (`apiKey` key), the credential request header, and the `ai-gateway-extproc` log before suspecting the backend. |
