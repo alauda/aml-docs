@@ -4,108 +4,148 @@ weight: 40
 
 # Use Jupyter AI in JupyterLab Workbench
 
-Jupyter AI adds an AI chat workspace and Model Context Protocol (MCP) tooling to
-JupyterLab. In a Workbench, you can discuss notebooks, attach files or cells as
-context, and work with preinstalled Agent Client Protocol (ACP) coding agents to
-inspect, create, revise, and run notebook cells.
-
 Starting with image tag `v0.2.4-2` (bundled with Workbench Operator `v0.2.5`),
-the Alauda JupyterLab Workbench images ship `jupyter-ai` 3.2.0 together with
-the **Claude** (`claude-agent-acp`) and **Codex** (`codex-acp`) ACP personas
-and the **Pi** terminal coding CLI (`pi`). No separate Jupyter AI image is
-required. The `code-server` image does not include Jupyter AI.
+the Alauda JupyterLab Workbench images ship `jupyter-ai` 3.2.0, the **Claude**
+(`claude-agent-acp`) and **Codex** (`codex-acp`) Agent Client Protocol (ACP)
+personas, the **Pi** terminal CLI (`pi`), and built-in Model Context Protocol
+(MCP) tooling. No separate Jupyter AI image is required. The `code-server`
+image does not include Jupyter AI.
 
 :::note
-Jupyter AI 3 uses AI personas, ACP adapters, and MCP tools instead of the
-legacy Jupyter AI 2 `AiExtension` provider settings interface. The
-`jupyter_jupyter_ai_config.json` file, `AiExtension` traits such as
-`initial_language_model` and `allowed_providers`, Jupyternaut, and notebook
-magic commands (`jupyter-ai-magic-commands`) are not included in this stack.
+Jupyter AI 3 uses ACP personas and MCP tools rather than the legacy Jupyter AI
+2 `AiExtension` settings interface. `jupyter_jupyter_ai_config.json`,
+`AiExtension` options (such as `initial_language_model`, `allowed_providers`,
+or `api_base`), Jupyternaut, and `jupyter-ai-magic-commands` are not included.
 :::
 
-## What is preinstalled
+## Preinstalled components
 
-The shared JupyterLab extension layer builds `jupyter-ai` 3.2.0 and an isolated
-Node.js `v24.23.0` agent runtime (under `/opt/alauda-agents/bin/node`, leaving
-the system Node.js runtime unchanged) into all six JupyterLab image targets,
-including the built-in CPU images:
+All six JupyterLab image targets share the same extension layer, including the
+built-in `alauda-workbench-jupyter-datascience-cpu-py312-ubi9` and
+`alauda-workbench-jupyter-minimal-cpu-py312-ubi9` images. Agent CLIs run on an
+isolated Node.js `v24.23.0` runtime under `/opt/alauda-agents/bin/node` and are
+linked into `/usr/local/bin/`.
 
-- `alauda-workbench-jupyter-datascience-cpu-py312-ubi9`
-- `alauda-workbench-jupyter-minimal-cpu-py312-ubi9`
-
-| Component | Version in `v0.2.4-2` | Role |
+| Component | Version (`v0.2.4-2`) | Role |
 | --- | --- | --- |
 | `jupyterlab` / `jupyter-server` | `4.6.7` / `2.21.3` | Web IDE and server runtime |
-| `jupyter-ai` | `3.2.0` | Metapackage registering the default MCP tools |
-| `jupyter-ai-acp-client` | `0.3.4` | ACP client, permission flow, and persona adapters |
-| `jupyter-ai-persona-manager` | `0.2.3` | Entry-point and local persona loader, MCP settings merger |
-| `jupyter-ai-router` | `0.1.2` | Chat message routing |
-| `jupyter-ai-chat-commands` | `0.0.4` | `@file:` mentions and `/refresh-personas` command |
-| `jupyter-ai-tools` | `0.7.1` | Notebook and JupyterLab MCP toolkits |
-| `jupyter-server-mcp` | `0.3.0` | Built-in HTTP MCP server and `jupyter-server-mcp-proxy` CLI |
-| `jupyterlab-chat` | `0.25.3` | Chat sidebar panel and `.chat` file editor |
-| `jupyterlab-commands-toolkit` | `0.2.0` | Command-discovery and execution MCP tools |
-| `jupyter-live-content` | `0.1.2` | Live content synchronization extension |
-| `claude` / `claude-agent-acp` | `2.1.333` / `0.114.0` | Claude Code CLI and ACP adapter (Chat persona: **Claude**) |
-| `codex` / `codex-acp` | `0.172.0` / `2.12.1` | OpenAI Codex CLI and ACP adapter (Chat persona: **Codex**) |
-| `pi` | `1.10.0` | Pi coding CLI (terminal only; not registered as a Chat persona) |
+| `jupyter-ai` | `3.2.0` | Metapackage registering the 15 default notebook MCP tools |
+| `jupyter-ai-acp-client` / `persona-manager` / `router` | `0.3.4` / `0.2.3` / `0.1.2` | ACP personas, permission prompts, and chat routing |
+| `jupyter-ai-chat-commands` / `tools` | `0.0.4` / `0.7.1` | `@file:` mentions, `/refresh-personas`, and notebook tools |
+| `jupyter-server-mcp` / `jupyterlab-commands-toolkit` | `0.3.0` / `0.2.0` | Built-in HTTP MCP server (`:3001/mcp`), `jupyter-server-mcp-proxy`, and 2 command tools |
+| `jupyterlab-chat` / `jupyter-live-content` | `0.25.3` / `0.1.2` | Chat sidebar, `.chat` files, and live sync |
+| `claude` / `claude-agent-acp` | `2.1.333` / `0.114.0` | Claude Code CLI and **Claude** Chat persona |
+| `codex` / `codex-acp` | `0.172.0` / `2.12.1` | OpenAI Codex CLI and **Codex** Chat persona |
+| `pi` | `1.10.0` | Pi coding CLI (terminal only; not a Chat persona) |
 
-All agent CLIs are linked into `/usr/local/bin/`.
+Only `claude-acp` (**Claude**) and `codex-acp` (**Codex**) are active out of
+the box. The six other entry points declared by `jupyter-ai-acp-client`
+(`copilot-acp`, `goose-acp`, `kilo-acp`, `kiro-acp`, `mistral-vibe-acp`, and
+`opencode-acp`) log `has unmet requirements` warnings at startup and are
+skipped cleanly.
 
-Only two `jupyter_ai.personas` entry points are active out of the box:
+## Configure agents in your home directory
 
-- `claude-acp` → `ClaudeAcpPersona` (**Claude**)
-- `codex-acp` → `CodexAcpPersona` (**Codex**)
+You do not need permission to edit a `WorkspaceKind`. Because the Workbench
+home directory (`/opt/app-root/src`) is mounted on a persistent PVC, user-level
+config and login files survive Workbench restarts. Open a JupyterLab terminal
+and configure only the agent you use.
 
-The `jupyter-ai-acp-client` package also declares entry points for
-`copilot-acp`, `goose-acp`, `kilo-acp`, `kiro-acp`, `mistral-vibe-acp`, and
-`opencode-acp`. Because those CLIs are not preinstalled, Jupyter Server logs
-`has unmet requirements` warnings for them at startup and skips them cleanly.
-Install a corresponding CLI only in a [derived image](./byo_workbench_images.mdx)
-if your organization requires it.
+Restrict permissions on files that hold API keys (`chmod 600 <file>`), and do
+not commit them, copy them into notebooks, or share a home PVC with
+unauthorized users. Restart the Workbench (or open a new chat) after editing
+config files.
 
-## Before you start
+### Claude (`~/.claude/settings.json`)
 
-The built-in JupyterLab `WorkspaceKind` images already contain the extension
-and preinstalled agents. An administrator or user still needs to:
+For interactive sign-in, run `claude /login` in a terminal.
 
-1. Confirm that the target `WorkspaceKind` references a JupyterLab image at
-   `v0.2.4-2` or later (for example, the built-in **Jupyter | Data Science |
-   CPU | Python 3.12** or **Jupyter | Minimal | CPU | Python 3.12** option).
-   For an optional CUDA JupyterLab image, mirror and register it as described
-   in [Create Workbench](./create_workbench.mdx).
-2. Provide model-provider credentials through a Kubernetes `Secret` (recommended)
-   or interactive CLI login inside the running Workbench.
-3. Ensure the Workbench Pod can reach the selected provider API or internal LLM
-   gateway (DNS, TLS certificates, `NetworkPolicy`, and proxy settings).
-4. Attach a persistent home volume (`/opt/app-root/src`) if you want `.chat`
-   histories, CLI configuration, and login state to survive Workbench restarts.
+For an API key or custom Anthropic-compatible gateway, create
+`~/.claude/settings.json`:
 
-## Configure credentials and endpoints
+```json title=~/.claude/settings.json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://llm-gateway.example.com",
+    "ANTHROPIC_API_KEY": "<your-api-key>",
+    "ANTHROPIC_MODEL": "<model-id>"
+  }
+}
+```
 
-The `jupyter-ai` package is an extension, not a model service. Each agent uses
-its own credentials and endpoint settings:
+```bash
+chmod 600 ~/.claude/settings.json
+```
 
-| Agent | API-key environment variables | Interactive login | Custom endpoint configuration |
-| --- | --- | --- | --- |
-| **Claude** (`claude-agent-acp`, `claude`) | `ANTHROPIC_API_KEY` | `claude /login` | `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `ANTHROPIC_CUSTOM_MODEL_OPTION`; or `CLAUDE_CODE_USE_BEDROCK` / `CLAUDE_CODE_USE_VERTEX` with `ANTHROPIC_BEDROCK_BASE_URL` / `ANTHROPIC_VERTEX_BASE_URL` |
-| **Codex** (`codex-acp`, `codex`) | `OPENAI_API_KEY` or `CODEX_API_KEY` | `codex login` | `~/.codex/config.toml` `[model_providers.<name>]` table |
-| **Pi** (`pi`, terminal only) | Provider-specific variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `DEEPSEEK_API_KEY` | `pi`, then `/login` | `~/.pi/agent/models.json` (or `$PI_CODING_AGENT_DIR/models.json`) |
+Use `ANTHROPIC_BASE_URL` without a `/v1` suffix. If your gateway expects a
+`Bearer` token instead of `x-api-key`, set `ANTHROPIC_AUTH_TOKEN` in place of
+`ANTHROPIC_API_KEY` (do not set both). Omit `ANTHROPIC_BASE_URL` and
+`ANTHROPIC_MODEL` when using the default Anthropic API.
 
-### Inject credentials from a Secret
+### Codex (`~/.codex/config.toml` and `~/.codex/auth.json`)
 
-Reference a Kubernetes `Secret` in the `WorkspaceKind` rather than baking keys
-into an image, `ConfigMap`, notebook, chat message, or shared home PVC:
+For interactive sign-in, run `codex login`. To store an API key in
+`~/.codex/auth.json` without leaving it in shell history:
+
+```bash
+read -rs OPENAI_API_KEY
+printf '%s' "$OPENAI_API_KEY" | codex login --with-api-key
+unset OPENAI_API_KEY
+codex login status
+```
+
+To use a custom OpenAI-compatible Responses API gateway, also create
+`~/.codex/config.toml` (keep credentials in `~/.codex/auth.json`):
+
+```toml title=~/.codex/config.toml
+model = "<model-id>"
+model_provider = "internal_gateway"
+
+[model_providers.internal_gateway]
+name = "Internal Gateway"
+base_url = "https://llm-gateway.example.com/v1"
+wire_api = "responses"
+requires_openai_auth = true
+```
+
+```bash
+chmod 600 ~/.codex/config.toml ~/.codex/auth.json
+```
+
+### Pi CLI (`~/.pi/agent/models.json`, terminal only)
+
+Run `pi` and enter `/login` for built-in providers, or define a compatible
+endpoint in `~/.pi/agent/models.json` (override the directory with
+`PI_CODING_AGENT_DIR`):
+
+```json title=~/.pi/agent/models.json
+{
+  "providers": {
+    "internal_gateway": {
+      "baseUrl": "https://llm-gateway.example.com/v1",
+      "api": "openai-completions",
+      "apiKey": "<your-api-key>",
+      "models": [{ "id": "<model-id>" }]
+    }
+  }
+}
+```
+
+```bash
+chmod 600 ~/.pi/agent/models.json
+```
+
+### Optional: administrator-managed `WorkspaceKind` secrets
+
+If you have permission to update a `WorkspaceKind`, you can inject shared keys
+from a Kubernetes `Secret` via `spec.podTemplate.extraEnv` (for example
+`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, or `OPENAI_API_KEY`) instead of
+storing keys in user files:
 
 ```yaml title=workspacekind-ai-credential.yaml
 spec:
   podTemplate:
     extraEnv:
-      - name: ANTHROPIC_API_KEY
-        valueFrom:
-          secretKeyRef:
-            name: <provider-credentials-secret>
-            key: anthropic-api-key
       - name: OPENAI_API_KEY
         valueFrom:
           secretKeyRef:
@@ -113,78 +153,19 @@ spec:
             key: openai-api-key
 ```
 
-Include only the environment variables required by the approved providers, and
-scope the `Secret` and Workspace service account so users can access only the
-credentials they are authorized to use. Restart existing Workbenches after
-updating `extraEnv`.
+When keys come from `extraEnv`, reference the variable name in
+`~/.codex/config.toml` with `env_key = "OPENAI_API_KEY"` (replacing
+`requires_openai_auth = true`) and in `~/.pi/agent/models.json` with
+`"apiKey": "${OPENAI_API_KEY}"`.
 
-### Use an internal gateway or compatible endpoint
+## Configure Jupyter AI and MCP (optional)
 
-- **Claude**: Set `ANTHROPIC_BASE_URL` (and optionally `ANTHROPIC_MODEL`) via
-  `extraEnv` or a `ConfigMap`-backed environment variable to route Claude
-  requests through an approved Anthropic-compatible gateway.
-- **Codex**: Mount a non-secret `~/.codex/config.toml` file that defines the
-  custom provider and references the Secret-backed environment variable by name
-  in `env_key` (never put the key value itself in `config.toml`):
+Put per-user server settings in `~/.jupyter/jupyter_server_config.json` (on the
+persistent PVC) and restart the Workbench. Run `jupyter --paths` to see all
+search directories (administrators can place image-wide defaults under
+`/opt/app-root/etc/jupyter/`).
 
-  ```toml title=config.toml
-  model = "<model-id>"
-  model_provider = "internal_gateway"
-
-  [model_providers.internal_gateway]
-  name = "Internal Gateway"
-  base_url = "https://llm-gateway.example.com/v1"
-  wire_api = "responses"
-  env_key = "OPENAI_API_KEY"
-  ```
-
-- **Pi**: Place a non-secret `models.json` file in `~/.pi/agent/models.json`
-  (or `$PI_CODING_AGENT_DIR/models.json`). Use `$ENV_NAME` or `${ENV_NAME}`
-  interpolation for `apiKey` and header values so secrets remain in the
-  environment:
-
-  ```json title=models.json
-  {
-    "providers": {
-      "internal_gateway": {
-        "baseUrl": "https://llm-gateway.example.com/v1",
-        "api": "openai-completions",
-        "apiKey": "${OPENAI_API_KEY}",
-        "models": [{ "id": "<model-id>" }]
-      }
-    }
-  }
-  ```
-
-Use a cluster DNS name or approved HTTPS endpoint instead of a developer
-workstation address.
-
-## Configure Jupyter AI server settings
-
-Jupyter Server searches these configuration directories in the Alauda
-Workbench images (run `jupyter --paths` in a terminal to confirm):
-
-```text
-/opt/app-root/etc/jupyter
-/opt/app-root/src/.jupyter
-/usr/local/etc/jupyter
-/etc/jupyter
-```
-
-Mount a non-secret `jupyter_server_config.json` file into one of those
-directories (for example, `/opt/app-root/etc/jupyter/jupyter_server_config.json`
-for image-wide defaults, or `/opt/app-root/src/.jupyter/jupyter_server_config.json`
-for a single user home PVC) and restart the Workbench.
-
-### Set the default Chat persona
-
-In `v0.2.4-2`, `PersonaManager.default_persona_id` defaults to
-`jupyter-ai-personas::jupyter_ai::JupyternautPersona`, which is not installed
-in this image. If left unchanged, users must explicitly pick **Claude** or
-**Codex** from the persona picker. Set a built-in default persona (or `null` to
-leave none selected) in `jupyter_server_config.json`:
-
-```json title=jupyter_server_config.json
+```json title=~/.jupyter/jupyter_server_config.json
 {
   "PersonaManager": {
     "default_persona_id": "jupyter-ai-personas::jupyter_ai_acp_client::ClaudeAcpPersona"
@@ -192,178 +173,74 @@ leave none selected) in `jupyter_server_config.json`:
 }
 ```
 
-Use `jupyter-ai-personas::jupyter_ai_acp_client::CodexAcpPersona` to default to
-**Codex**.
+- **Default persona**: `PersonaManager.default_persona_id` defaults to the
+  missing `JupyternautPersona`, so set it to the full ID shown above,
+  `jupyter-ai-personas::jupyter_ai_acp_client::CodexAcpPersona`, or `null`
+  (leave unselected).
+- **Built-in MCP server**: `jupyter_server_mcp` listens on
+  `http://localhost:3001/mcp` and exposes 17 tools (15 notebook/JupyterLab tools
+  from `jupyter_ai_tools` plus `list_all_commands` and `execute_command` from
+  `jupyterlab_commands_toolkit`) automatically to ACP sessions. To avoid a port
+  conflict, set `"MCPExtensionApp": {"mcp_port": 0}` and read the assigned URL
+  from `~/.local/share/jupyter/runtime/jpserver-mcp-<pid>.json`. To disable
+  automatic injection into ACP chats, set
+  `"PersonaManager": {"builtin_mcp_servers": []}`.
+- **Custom MCP servers**: Add `~/.jupyter/mcp_settings.json` using the
+  `mcp_servers` key (underscore, not `mcpServers`):
 
-### Configure the built-in Jupyter MCP server
-
-When JupyterLab starts, `jupyter_server_mcp` automatically launches an HTTP MCP
-server at `http://localhost:3001/mcp` and registers 17 tools:
-
-- 15 notebook and JupyterLab tools from `jupyter_ai_tools`: `read_notebook`,
-  `read_notebook_cells`, `read_cell`, `add_cell`, `insert_cell`, `delete_cell`,
-  `edit_cell`, `select_cell`, `get_cell_id_from_index`, `get_active_notebook`,
-  `get_active_cell_id`, `create_notebook`, `open_file`, `run_cell`, and
-  `run_all_cells`.
-- 2 command tools from `jupyterlab_commands_toolkit`: `list_all_commands` and
-  `execute_command`.
-
-`PersonaManager.builtin_mcp_servers` passes this HTTP MCP server to ACP
-sessions automatically. To change the port (for example, set `0` to pick a free
-port dynamically when multiple servers share a host network) or disable the
-built-in MCP server injection, add the following keys to
-`jupyter_server_config.json`:
-
-```json title=jupyter_server_config.json
-{
-  "MCPExtensionApp": {
-    "mcp_port": 0
-  },
-  "PersonaManager": {
-    "builtin_mcp_servers": []
+  ```json title=~/.jupyter/mcp_settings.json
+  {
+    "mcp_servers": [
+      {
+        "type": "http",
+        "name": "Internal MCP Server",
+        "url": "https://mcp.example.com/mcp",
+        "headers": []
+      }
+    ]
   }
-}
-```
+  ```
 
-When `mcp_port` is `0`, the extension writes the chosen URL to
-`~/.local/share/jupyter/runtime/jpserver-mcp-<pid>.json`.
+  Do not store static tokens in shared `ConfigMap`s. Terminal CLIs can attach
+  the running Jupyter MCP server via the stdio bridge:
 
-### Add custom MCP servers
+  ```bash
+  claude mcp add --scope user jupyter -- jupyter-server-mcp-proxy
+  codex mcp add jupyter -- jupyter-server-mcp-proxy
+  ```
 
-To attach additional MCP servers to ACP chat sessions, create
-`.jupyter/mcp_settings.json` in the workspace or home directory (for example,
-`/opt/app-root/src/.jupyter/mcp_settings.json`). The top-level key is
-`mcp_servers` (with an underscore). User-defined entries override built-in
-entries with the same HTTP URL or stdio server `name`:
+## Use Chat and Pi
 
-```json title=mcp_settings.json
-{
-  "mcp_servers": [
-    {
-      "type": "http",
-      "name": "Internal MCP Server",
-      "url": "https://mcp.example.com/mcp",
-      "headers": []
-    },
-    {
-      "name": "Local stdio MCP Server",
-      "command": "jupyter-server-mcp-proxy",
-      "args": [],
-      "env": []
-    }
-  ]
-}
-```
+1. Create a Workbench with **Jupyter | Data Science | CPU | Python 3.12** or
+   **Jupyter | Minimal | CPU | Python 3.12** (`v0.2.4-2` or later) and attach a
+   persistent home volume.
+2. When **Running**, select **Connect**, then click the **Chat** icon in the
+   left sidebar.
+3. Click **New chat** (or right-click a folder and choose **New Chat**), and
+   select **Claude** or **Codex** from the persona picker if no default is set.
+4. Send prompts with **Enter** (**Shift+Enter** for a newline). Attach context
+   by dragging a cell or file, using the attachment button, or typing
+   `@file:<path>`. Run `/refresh-personas` to reload personas.
 
-Do not commit static bearer tokens or passwords into a shared `ConfigMap` or
-checked-in `mcp_settings.json`. Keep credentials in `Secret`-backed storage or
-an approved gateway/proxy.
+Conversations are saved as `.chat` files under `/opt/app-root/src`. ACP agents
+are instructed to edit `.ipynb` files through the Jupyter MCP tools instead of
+raw file writes. Review every permission prompt before approving file writes,
+commands, cell runs, or MCP tool calls.
 
-Terminal-based agent CLIs can also connect to the running Jupyter MCP server
-through the preinstalled `jupyter-server-mcp-proxy` stdio bridge:
-
-```bash
-claude mcp add --scope user jupyter -- jupyter-server-mcp-proxy
-codex mcp add jupyter -- jupyter-server-mcp-proxy
-```
-
-## Start a Workbench and open Chat
-
-1. Create a Workbench and select **Jupyter | Data Science | CPU | Python 3.12**
-   or **Jupyter | Minimal | CPU | Python 3.12** (or a registered CUDA
-   JupyterLab image at `v0.2.4-2` or later).
-2. Select a resource profile and a persistent home volume, then create the
-   Workbench.
-3. Wait until the status is **Running**, then select **Connect** to open
-   JupyterLab.
-4. In the left sidebar, select the **Chat** icon. If the icon is missing, see
-   [Troubleshooting](#troubleshooting).
-5. Select **New chat** (or right-click a folder in the file browser and select
-   **New Chat**), give the chat a meaningful name, and select **Claude** or
-   **Codex** from the persona picker if an administrator has not set a default
-   persona.
-6. If you did not inject a Secret-backed API key, open a JupyterLab terminal
-   and run `claude /login` or `codex login`, then retry your message.
-
-Chat history is stored as a `.chat` file on the Workbench file system. Keep
-`.chat` files on the persistent home volume (`/opt/app-root/src`) so you can
-resume conversations after restarting the Workbench.
-
-## Work with the chat panel
-
-Use a separate chat for each task or experiment. By default, press **Enter** to
-send a message and **Shift+Enter** to insert a newline. You can run
-`/refresh-personas` in the chat input to reload personas after changing local
-persona files or installing an adapter.
-
-To give the persona notebook or file context, use one of these approaches:
-
-- drag a notebook cell or file into the chat input;
-- select the attachment button in the chat input; or
-- enter `@file:<path>` and select a file from the workspace.
-
-When creating or editing `.ipynb` files, the ACP persona automatically instructs
-the agent to use the Jupyter notebook MCP tools (such as `read_notebook`,
-`insert_cell`, `edit_cell`, and `delete_cell`) instead of rewriting notebook
-JSON directly.
-
-ACP agents can request permission before writing files, running commands,
-executing cells, or calling MCP tools. Read each request carefully before
-approving it. Do not approve operations that could expose credentials,
-overwrite an important notebook, or access files outside the intended project
-directory.
-
-## Use the Pi CLI in a terminal
-
-The **Pi** coding agent (`pi` 1.10.0) is preinstalled for terminal workflows
-and is not listed in the JupyterLab Chat persona picker. After configuring a
-provider environment variable, `/login`, or `~/.pi/agent/models.json`, start it
-from a JupyterLab terminal:
-
-```bash
-pi
-```
-
-Use `pi --help`, `pi auth`, and `pi mcp` to inspect available flags and manage
-authentication or MCP servers.
-
-## Optional notebook magic commands
-
-Jupyter AI 3 provides `%%ai` notebook magic commands through the separate
-`jupyter-ai-magic-commands` package. The `v0.2.4-2` images do not install
-`jupyter-ai-magic-commands` or a direct model-provider SDK package. To enable
-notebook magics, build a [derived image](./byo_workbench_images.mdx) that
-installs both `jupyter-ai-magic-commands` and an approved provider package in
-the notebook kernel.
-
-In a notebook where those packages are installed:
-
-```python
-%load_ext jupyter_ai_magic_commands
-%ai list
-```
-
-Then invoke a model using an identifier returned by `%ai list`:
-
-```python
-%%ai <provider-id>/<model-id>
-Explain the following data-preparation function and identify edge cases.
-```
-
-Use `%%ai help` or `%ai help` for available commands. Review generated code
-before running it.
+For terminal workflows, run `pi` in a JupyterLab terminal. Notebook `%%ai`
+magic commands require building a [derived image](./byo_workbench_images.mdx)
+with `jupyter-ai-magic-commands` and a direct provider SDK installed.
 
 ## Troubleshooting \{#troubleshooting}
 
 | Symptom | Check |
 | --- | --- |
-| The Chat icon is missing | Confirm the Workbench uses a JupyterLab image at `v0.2.4-2` or later rather than `code-server`. In a terminal, run `jupyter labextension list` and `jupyter server extension list` and verify `@jupyter-ai/acp-client`, `@jupyter-ai/persona-manager`, `@jupyter-ai/router`, `jupyterlab-chat-extension`, and `jupyter_server_mcp` are enabled. Restart the Workbench after an image change. |
-| No default persona is selected or startup logs show `JupyternautPersona` / `has unmet requirements` warnings | Jupyternaut and the optional `copilot-acp`, `goose-acp`, `kilo-acp`, `kiro-acp`, `mistral-vibe-acp`, and `opencode-acp` CLIs are intentionally not preinstalled. Select **Claude** or **Codex** in the chat picker, or set `PersonaManager.default_persona_id` in `jupyter_server_config.json`. |
-| A chat request fails with an authentication error | For **Claude**, verify `ANTHROPIC_API_KEY` is present in the Pod or run `claude /login`. For **Codex**, verify `OPENAI_API_KEY` or `CODEX_API_KEY` is present or run `codex login`. For **Pi**, check provider env vars or run `/login` inside `pi`. Restart the Workbench after changing `extraEnv`. Do not paste API keys into a notebook or chat. |
-| Requests reach the wrong endpoint | Verify `ANTHROPIC_BASE_URL` (Claude), `base_url` in `~/.codex/config.toml` (Codex), or `baseUrl` in `~/.pi/agent/models.json` (Pi). Restart the Workbench or agent session after updating configuration. |
-| `jupyter_server_mcp` fails to bind port `3001` | Set `"MCPExtensionApp": {"mcp_port": 0}` in `jupyter_server_config.json` and restart. Inspect `~/.local/share/jupyter/runtime/jpserver-mcp-*.json` for the assigned URL. |
-| A request times out | Check egress from the Workbench namespace to the internal gateway or external provider endpoint, including DNS, TLS certificates, `NetworkPolicy`, and proxy settings. |
-| An agent requests an unexpected tool permission | Reject the request, review attached context and `.jupyter/mcp_settings.json`, then retry with a narrower prompt or fewer MCP servers enabled. |
+| The Chat icon is missing | Confirm the Workbench runs a JupyterLab image at `v0.2.4-2` or later (not `code-server`). Run `jupyter labextension list` and `jupyter server extension list`, then restart the Workbench after any change. |
+| No default persona, or `JupyternautPersona` / `has unmet requirements` warnings in logs | Expected for Jupyternaut and the six optional ACP CLIs (`copilot-acp`, `goose-acp`, `kilo-acp`, `kiro-acp`, `mistral-vibe-acp`, `opencode-acp`). Pick **Claude** or **Codex**, or set `PersonaManager.default_persona_id`. |
+| Authentication error | Check `~/.claude/settings.json` (or `claude /login`), `codex login status` / `~/.codex/auth.json`, or `/login` in `pi`. If an admin uses `extraEnv`, restart the Workbench after changing the `WorkspaceKind`. |
+| Requests hit the wrong endpoint | Check `ANTHROPIC_BASE_URL` (no `/v1`) in `~/.claude/settings.json`, `base_url` in `~/.codex/config.toml`, or `baseUrl` in `~/.pi/agent/models.json`. |
+| Port `3001` conflict | Set `"MCPExtensionApp": {"mcp_port": 0}` in `~/.jupyter/jupyter_server_config.json`, restart, and check `~/.local/share/jupyter/runtime/jpserver-mcp-*.json`. |
+| Request timeout or unexpected tool permission | Verify cluster egress (DNS, TLS, `NetworkPolicy`, proxy). Reject unexpected tool prompts and check `~/.jupyter/mcp_settings.json`. |
 
 ## References
 
