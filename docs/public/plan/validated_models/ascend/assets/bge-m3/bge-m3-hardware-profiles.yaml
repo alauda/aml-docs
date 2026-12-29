@@ -1,0 +1,78 @@
+apiVersion: infrastructure.opendatahub.io/v1alpha1
+kind: HardwareProfile
+metadata:
+  name: hami-half
+  namespace: kube-public
+  annotations:
+    cpaas.io/disabled: 'false'
+    cpaas.io/description: HAMi Ascend 310P · soft slice, scheduling weight 50, 10763
+      MiB
+spec:
+  identifiers:
+  - identifier: huawei.com/Ascend310P
+    displayName: Ascend 310P
+    resourceType: Accelerator
+    minCount: '1'
+    defaultCount: '1'
+    maxCount: '1'
+  - identifier: huawei.com/Ascend310P-core
+    displayName: NPU scheduling weight
+    resourceType: Accelerator
+    minCount: '50'
+    defaultCount: '50'
+    maxCount: '50'
+  - identifier: huawei.com/Ascend310P-memory
+    displayName: NPU memory (MiB)
+    resourceType: Accelerator
+    minCount: '10763'
+    defaultCount: '10763'
+    maxCount: '10763'
+  - defaultCount: '2'
+    displayName: CPU
+    identifier: cpu
+    maxCount: '4'
+    minCount: '1'
+    resourceType: CPU
+  - defaultCount: 8Gi
+    displayName: Memory
+    identifier: memory
+    maxCount: 16Gi
+    minCount: 1Gi
+    resourceType: Memory
+  scheduling:
+    node:
+      tolerations: []
+    type: Node
+---
+apiVersion: infrastructure.opendatahub.io/v1alpha1
+kind: HardwareProfile
+metadata:
+  name: hami-full
+  namespace: kube-public
+  annotations:
+    cpaas.io/disabled: 'false'
+    cpaas.io/description: HAMi Ascend 310P · one full device
+spec:
+  identifiers:
+  - identifier: huawei.com/Ascend310P
+    displayName: Ascend 310P
+    resourceType: Accelerator
+    minCount: '1'
+    defaultCount: '1'
+    maxCount: '1'
+  - defaultCount: '2'
+    displayName: CPU
+    identifier: cpu
+    maxCount: '4'
+    minCount: '1'
+    resourceType: CPU
+  - defaultCount: 8Gi
+    displayName: Memory
+    identifier: memory
+    maxCount: 16Gi
+    minCount: 1Gi
+    resourceType: Memory
+  scheduling:
+    node:
+      tolerations: []
+    type: Node

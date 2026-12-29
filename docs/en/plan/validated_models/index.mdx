@@ -9,12 +9,12 @@ title: Validated Models
 
 # Validated Models
 
-Ready-to-deploy recipes for **validated open-weight LLMs** on Alauda AI Platform. Each model
+Ready-to-deploy recipes for **validated open-weight models** on Alauda AI Platform. Each model
 in this guide has been deployed end-to-end on a real cluster and benchmarked, so you
 get a known-good deployment manifest, the runtime image that serves it, and the
 throughput you can expect.
 
-The models here were validated on **Huawei Ascend NPUs (910B4, 910B3 and 950DT)** with the
+The Ascend generative models were validated on **Huawei Ascend NPUs (910B4, 910B3 and 950DT)** with the
 community `vLLM-Ascend` engine, deployed through Alauda AI Platform's **InferNex** surface — a
 KServe `LLMInferenceService` reconciled by the InferNex-Bridge into a load-aware router
 (hermes-router / EPP) in front of the vLLM-Ascend instances. Most were run through the
@@ -30,6 +30,11 @@ RTX PRO 6000 Blackwell with community vLLM, deployed as a plain KServe
 different method (Exgentic agent replay, grouped by requests in flight) and are reported
 on their own pages; they are not comparable with the Ascend scenarios below.
 
+BGE-M3 serves **dense text embeddings** through MaaS on either
+[Ascend 310P3](./ascend/bge-m3.mdx) or [NVIDIA RTX 4090](./nvidia/bge-m3.mdx).
+The embedding benchmarks measure texts per second and request latency
+for short queries and batched document indexing.
+
 ## Validated models
 
 | Model | Type | Params | dtype | Device | Engine | Per-page |
@@ -44,6 +49,8 @@ on their own pages; they are not comparable with the Ascend scenarios below.
 | GLM-5.3 (W4A4C8 MXFP4) | `glm_moe_dsa` MoE (MLA + DSA + MTP), 1M context, always reasons | 753B | W4A4C8 (MXFP4) | Ascend 950DT ×8 | vLLM-Ascend v0.30.0 | [GLM-5.3 (W4A4C8 MXFP4)](./ascend/glm-5.3-w4a4c8-mxfp4.mdx) |
 | Qwen3.8-27B (NVFP4) | `qwen3_5` hybrid (GDN + MTP) | 27B | NVFP4 | NVIDIA RTX PRO 6000 ×1 | vLLM v0.31.0 | [Qwen3.8-27B (NVFP4)](./nvidia/qwen3-8-27b.mdx) |
 | Gemma-4-31B-it (NVFP4) | `gemma4` dense multimodal, served text-only | 31B | NVFP4 | NVIDIA RTX PRO 6000 ×1 | vLLM v0.31.0 | [Gemma-4-31B-it (NVFP4)](./nvidia/gemma4-31b-it-nvfp4.mdx) |
+| BGE-M3 | XLM-RoBERTa dense embeddings | 568M | FP16 | Ascend 310P3 ×1 | mis-tei 26.0.0 | [BGE-M3 on Ascend](./ascend/bge-m3.mdx) |
+| BGE-M3 | XLM-RoBERTa dense embeddings | 568M | FP16 | NVIDIA RTX 4090 ×1 | TEI 1.10.1 | [BGE-M3](./nvidia/bge-m3.mdx) |
 
 The two Qwen models and DeepSeek-V4-Flash (W4A8) were validated on Ascend 910B4 (32 GB/card),
 driven through KServe `LLMInferenceService` with load-aware routing (InferNex-Bridge +
@@ -107,6 +114,8 @@ its page.
 | vLLM-Ascend nightly-main (dated snapshot) | Huawei Ascend NPU | `quay.io/ascend/vllm-ascend:nightly-main-openeuler-0721` | Gemma-4-31B-it | vLLM 0.25.1 / CANN 9.0.1 snapshot used by the validated P4+D4 service. Keep this exact image for the known-good Gemma baseline; it is not a current-version recommendation. |
 | vLLM-Ascend v0.30.0 | Huawei Ascend 950 NPU | `quay.io/ascend/vllm-ascend:v0.30.0-a5-openeuler` (arm64 `sha256:d95c8210…`) | GLM-5.3 (W4A4C8 MXFP4) | Release build for 950-series NPUs, CANN 9.2.1, ships fastokens 0.2.0. The platform's own A5 image (v0.23.0) cannot run GLM-5.3. |
 | vLLM v0.31.0 (community) | NVIDIA GPU | `docker.io/vllm/vllm-openai:v0.31.0` (`sha256:c1c9f6fd…`) | Qwen3.8-27B (NVFP4), Gemma-4-31B-it (NVFP4) | CUDA 13.0.2, amd64; needs a driver with CUDA 13 support (validated on 580.126.09). Brought in by an `LLMInferenceServiceConfig` that overrides only the image of the platform's default template. |
+| mis-tei 26.0.0 | Huawei Ascend 310P3 | `swr.cn-south-1.myhuaweicloud.com/ascendhub/mis-tei:26.0.0-310p-openeuler24.03-py3.11` | BGE-M3 | [Download the ClusterServingRuntime](/plan/validated_models/ascend/assets/bge-m3/bge-m3-runtime.yaml) for the tested ARM64 image. |
+| Text Embeddings Inference 1.10.1 | NVIDIA RTX 4090 | `ghcr.io/huggingface/text-embeddings-inference` (`sha256:e8ede1a4…`) | BGE-M3 | Ada build with CLS pooling. The runtime manifest pins the full digest. |
 
 :::tip
 The Ascend CANN images are arm64. Always match the runtime image's CANN version to
@@ -116,7 +125,7 @@ are listed; other engines (MindIE, SGLang, …) were not benchmarked at this siz
 
 ## Benchmark scenarios
 
-These models were measured with `aiperf` against the same two scenarios, modelled on
+The Ascend text generation benchmarks below use `aiperf` for two scenarios modelled on
 real serving patterns. Output is pinned to **128 tokens** and load is **closed-loop,
 concurrency 4** (4 in-flight requests, fixed); each scenario ran 240 requests.
 DeepSeek-V4-Flash (W8A8) and MiniMax-M2.5 (W8A8) are the exceptions — they were swept at
@@ -150,7 +159,7 @@ ingress**.
 
 ## Deploy a validated model
 
-Each Ascend model page links self-contained YAMLs under
+Each Ascend generative model page links self-contained YAMLs under
 `ascend/assets/` (served from this site under `/plan/validated_models/ascend/assets/`)
 that hold the real InferNex deployment — a KServe `LLMInferenceService`
 (`infernex.io/runtime: true`) plus the two `LLMInferenceServiceConfig` objects
@@ -183,20 +192,27 @@ curl -s http://<gateway>/<namespace>/qwen3-32b-agg-base/v1/chat/completions \
   namespace; the `LLMInferenceService` lives in your deployment namespace.
 - Resource keys are for **Ascend 910B4** (`huawei.com/Ascend910`). Adjust the resource
   key, image, and version fields for your actual NPU model.
-- The NVIDIA models are the exception to the two points above: no InferNex and resource
-  key `nvidia.com/gpu`; each checkpoint and its draft model are two separate ModelCars —
-  see [Qwen3.8-27B (NVFP4)](./nvidia/qwen3-8-27b.mdx) and
-  [Gemma-4-31B-it (NVFP4)](./nvidia/gemma4-31b-it-nvfp4.mdx).
+- On NVIDIA, [Qwen3.8-27B (NVFP4)](./nvidia/qwen3-8-27b.mdx) and
+  [Gemma-4-31B-it (NVFP4)](./nvidia/gemma4-31b-it-nvfp4.mdx) use a plain
+  `LLMInferenceService` with `nvidia.com/gpu`. Each uses separate ModelCars for
+  the checkpoint and draft model.
+- BGE-M3 on [Ascend](./ascend/bge-m3.mdx) and [NVIDIA](./nvidia/bge-m3.mdx)
+  uses a KServe `InferenceService`, a platform-specific `ClusterServingRuntime`
+  and HAMi resources. Its single ModelCar is pinned by
+  digest in `spec.predictor.model.storageUri`.
 - The ModelCar images are **public on Docker Hub** under
   [`alaudadockerhub`](https://hub.docker.com/u/alaudadockerhub) — the manifests pull them
   with no credentials. Mirror them to your own registry and repoint `model.uri` if you
   prefer; the modelcar pull secret in the manifest is only needed for a private registry.
-- The benchmark numbers were measured **closed-loop** (concurrency 4) on 8 cards. Treat
+- The eight-card Ascend benchmark numbers refer to **closed-loop** runs at concurrency 4. Treat
   them as the per-instance operating point under steady load, not a saturation ceiling.
 
 ## Verify the ModelCar signature
 
-The ModelCar images are signed with [Cosign](https://docs.sigstore.dev/). Verify an
+For BGE-M3, verify the ModelCar digest in the [Ascend](./ascend/bge-m3.mdx)
+or [NVIDIA](./nvidia/bge-m3.mdx) deployment instructions.
+
+The ModelCar images in the table below are signed with [Cosign](https://docs.sigstore.dev/). Verify an
 image against the published public key ([`cosign.pub`](/plan/validated_models/cosign.pub))
 before deploying:
 
