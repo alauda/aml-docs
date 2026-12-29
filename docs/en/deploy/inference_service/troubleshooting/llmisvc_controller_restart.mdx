@@ -1,0 +1,54 @@
+---
+weight: 50
+---
+
+# LLMInferenceService Controller Restarts (ECO-2012)
+
+## Symptom
+
+- `LLMInferenceService` resources cannot be created, updated, or deleted; the API returns a conversion webhook connection error.
+- The `llmisvc-controller` pod (the LLMInferenceService controller in the KServe namespace) restarts repeatedly because its liveness probe times out.
+- `InferencePool` resources are not created for new `LLMInferenceService` resources.
+
+This is known issue **ECO-2012** in Alauda AI Platform 2.10.0. It is scheduled to be fixed in the next release of KServe.
+
+## Cause
+
+The LLMInferenceService controller's liveness probe fails while the controller is busy or blocked, so Kubernetes restarts the pod. While it restarts, the conversion webhook has no ready endpoint and rejects connections, which blocks every `LLMInferenceService` operation.
+
+## Workaround
+
+Restart the controller to recover temporarily. Identify the controller namespace and restart its Deployment:
+
+```bash
+# Find the llmisvc controller pod and note its namespace (for example kserve).
+kubectl get pods -A -l app.kubernetes.io/instance=llmisvc-controller-manager -o wide
+
+# Restart the controller in that namespace.
+kubectl -n <kserve-namespace> rollout restart deployment/llmisvc-controller-manager
+kubectl -n <kserve-namespace> rollout status deployment/llmisvc-controller-manager
+```
+
+If your installation labels the Deployment differently, find it in the same namespace with:
+
+```bash
+kubectl -n <kserve-namespace> get deployment | grep -i llmisvc
+```
+
+## Verify recovery
+
+1. Confirm the controller pod is `Running` and its restart count stops increasing:
+
+   ```bash
+   kubectl -n <kserve-namespace> get pods -l app.kubernetes.io/instance=llmisvc-controller-manager
+   ```
+
+2. Confirm the conversion webhook answers requests by getting or listing an `LLMInferenceService`:
+
+   ```bash
+   kubectl get llminferenceservices -n <namespace>
+   ```
+
+3. Confirm new `InferencePool` resources are created for your `LLMInferenceService` resources.
+
+The restart is a temporary recovery: the controller can restart again until KServe is upgraded to a release that includes the fix. See [Release notes](../../../overview/release_notes.mdx) for the known issue status.

@@ -6,7 +6,7 @@ weight: 20
 
 On Alauda AI Platform, MLflow is multi-tenant: each **workspace** is a Kubernetes **namespace**, and access to a workspace's experiments, runs, datasets, and registered models is authorized with Kubernetes RBAC. This guide shows how to expose a namespace as a workspace and grant users access to it.
 
-For the underlying model, see [Introduction → Multi-tenancy model](../../develop/components/mlflow/intro.mdx#multi-tenancy).
+For the underlying model, see [Introduction → Multi-tenancy model](../../train/components/mlflow/intro.mdx#multi-tenancy).
 
 ## Expose a namespace as a workspace \{#workspace-access}
 
@@ -30,7 +30,7 @@ kubectl label namespace team-a mlflow-enabled=true
 ```
 
 :::info
-The tracking server's **default workspace** namespace must exist and be labelled **before** the server first starts, or it will not boot (see [Installation → Prerequisites](../../develop/components/mlflow/install.mdx)).
+The tracking server's **default workspace** namespace must exist and be labelled **before** the server first starts, or it will not boot (see [Installation → Prerequisites](../../train/components/mlflow/install.mdx)).
 :::
 
 ## Grant users access
@@ -87,7 +87,7 @@ curl \
   "https://<platform>/clusters/<cluster-name>/mlflow/api/2.0/mlflow/experiments/search"
 ```
 
-You can only use a workspace your account has access to. For full authentication details — obtaining an identity token browser-free and connecting the SDK — see [Using the MLflow Python SDK with Authentication and RBAC](../../develop/experiment_tracking/mlflow-python-sdk.mdx).
+You can only use a workspace your account has access to. For full authentication details — obtaining an identity token browser-free and connecting the SDK — see [Using the MLflow Python SDK with Authentication and RBAC](../../train/experiment_tracking/mlflow-python-sdk.mdx).
 
 ## Troubleshooting
 

@@ -6,12 +6,12 @@
 # A tiny synthetic Qwen2 checkpoint + synthetic chat JSONL are generated inside the
 # Pod so the case has no external/model-download dependency (matches c3/c4).
 #
-# IMAGE: defaults to the cluster-pullable build-harbor mirror — docker.io is
-# EGRESS-BLOCKED on the GPU cluster nodes, so the dockerhub tag
-# (docker.io/alaudadockerhub/traininghub0.1-cu126-amd64:v0.1.0) ImagePullBackOffs
-# there. build-harbor needs the `harbor-mlops-regcred` pull secret in the run
-# namespace; this case auto-creates it from $ACP_HARBOR_USER/$ACP_HARBOR_PASS when
-# E2E_IMAGE_PULL_SECRET is unset and those creds are present (see ensure_pull_secret).
+# IMAGE: defaults to the public Docker Hub traininghub runtime image. Set C13_IMAGE
+# for an image in a reachable registry, or set GPU_DH_MIRROR to rewrite docker.io
+# references. Private registries need a pull secret in the run namespace; this case
+# auto-creates `harbor-mlops-regcred` from $ACP_HARBOR_USER/$ACP_HARBOR_PASS when
+# HARBOR_SERVER is set, E2E_IMAGE_PULL_SECRET is unset, and those creds are present
+# (see ensure_pull_secret).
 #
 # SKIP (rc=77) conditions, both captured from real cluster output:
 #   * the requested HAMI vGPU slice cannot be scheduled (e.g. the only Ampere+
@@ -25,9 +25,7 @@ source "${HERE}/../lib.sh"
 require_env GPU_NAMESPACE "namespace for GPU e2e resources"
 NS="${GPU_NAMESPACE}"
 JOB_NAME="c13-traininghub-qlora-$(printf '%05x' $$)"
-# Cluster-pullable by default (docker.io is egress-blocked on the GPU nodes).
-# Faster intra-cluster mirror: 152-231-registry.alauda.cn:60070/mlops/traininghub0.1-cu126-amd64:v0.1.0-build.20260609030710
-IMAGE="${C13_IMAGE:-build-harbor.alauda.cn/mlops/traininghub0.1-cu126-amd64:v0.1.0-build.20260609030710}"
+IMAGE="${C13_IMAGE:-docker.io/alaudadockerhub/traininghub0.1-cu126-amd64:v0.1.0}"
 # Ensure (create-if-missing) the harbor pull secret, then default to it.
 IMAGE_PULL_SECRET="${C13_IMAGE_PULL_SECRET:-${E2E_IMAGE_PULL_SECRET:-$(ensure_pull_secret "${NS}")}}"
 

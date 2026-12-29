@@ -1,0 +1,34 @@
+# Container image for distributed LLM post-training (SFT, OSFT, LoRA/QLoRA, GRPO)
+# on KubeRay RayJob with NVIDIA CUDA GPUs.
+#
+# Mirror BASE_IMAGE to an approved internal registry and pin by digest for production.
+# Keep the installed Ray version aligned with `spec.rayClusterSpec.rayVersion` in the
+# RayJob manifests (2.44.1 here; verl requires ray[default]>=2.41.0).
+ARG BASE_IMAGE=<approved-registry>/nvidia/pytorch:25.02-py3
+FROM ${BASE_IMAGE}
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1
+
+# Install Ray (compatible with KubeRay and verl), Training Hub with LoRA + GRPO/verl
+# extras, and vLLM for GRPO rollouts. Remove the stray `attr` package pulled by
+# `training-hub` so `attrs.attr` stays intact for aiohttp / Ray.
+RUN python3 -m pip install --upgrade pip && \
+    python3 -m pip install \
+      "ray[default]==2.44.1" \
+      "training-hub[lora,grpo-verl]>=0.11" \
+      "vllm" && \
+    python3 -m pip uninstall -y attr || true && \
+    python3 -m pip install --force-reinstall --no-deps "attrs>=24"
+
+RUN groupadd --gid 1000 ray || true && \
+    useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash ray || true && \
+    mkdir -p /opt/ray/jobs /mnt/training && \
+    chown -R 1000:1000 /opt/ray /mnt/training
+
+COPY --chown=1000:1000 run_ray_post_training.py /opt/ray/jobs/run_ray_post_training.py
+COPY --chown=1000:1000 run_lora_worker.py /opt/ray/jobs/run_lora_worker.py
+
+USER 1000:1000
+WORKDIR /opt/ray/jobs

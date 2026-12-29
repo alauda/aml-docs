@@ -5,9 +5,7 @@
 #
 # Env:
 #   RAY_DATA_NAMESPACE  (required; falls back to GPU_NAMESPACE)
-#   RAY_DATA_IMAGE      cluster-pullable Ray image (default: the x86
-#                       build-harbor ray-mlflow-training image already used
-#                       by the KubeRay MLflow guide)
+#   RAY_DATA_IMAGE      required; cluster-pullable Ray image containing Ray
 #   RAY_DATA_CONTEXT / RAY_DATA_KUBECONFIG  optional; default GPU_* then current
 #   RAY_DATA_KEEP_RESOURCES=1  leave the RayJob after the run
 set -euo pipefail
@@ -15,9 +13,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 source "${HERE}/../lib.sh"
 
 require_env RAY_DATA_NAMESPACE "namespace for Ray Data e2e resources"
+require_env RAY_DATA_IMAGE "cluster-pullable Ray image containing Ray"
 NS="${RAY_DATA_NAMESPACE}"
 ASSETS="${E2E_ROOT}/../docs/en/train/guides/assets/ray-data-pipelines"
-IMAGE="${RAY_DATA_IMAGE:-build-harbor.alauda.cn/mlops/ray-mlflow-training:pr317-test-20260826-ready}"
+IMAGE="${RAY_DATA_IMAGE}"
 
 ray_data_kc get crd rayjobs.ray.io >/dev/null 2>&1 || {
   log "C17: RayJob CRD missing; skipping"

@@ -74,7 +74,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   Inject the provider credential with a `BackendSecurityPolicy` that targets the backend. The `type` field selects the provider authentication scheme.
 
   ```yaml
-  apiVersion: aigateway.envoyproxy.io/v1alpha1
+  apiVersion: aigateway.envoyproxy.io/v1beta1
   kind: BackendSecurityPolicy
   metadata:
     name: openai-auth
@@ -130,7 +130,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   Then register the provider as an `AIServiceBackend` referencing that `Backend`:
 
   ```yaml
-  apiVersion: aigateway.envoyproxy.io/v1alpha1
+  apiVersion: aigateway.envoyproxy.io/v1beta1
   kind: AIServiceBackend
   metadata:
     name: openai-backend
@@ -162,7 +162,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   Reference multiple backends in one `AIGatewayRoute` rule and set `priority` so the gateway fails over from the primary to the backup:
 
   ```yaml
-  apiVersion: aigateway.envoyproxy.io/v1alpha1
+  apiVersion: aigateway.envoyproxy.io/v1beta1
   kind: AIGatewayRoute
   metadata:
     name: <aigatewayroute-name>

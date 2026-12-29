@@ -4,7 +4,7 @@ weight: 10
 
 # Namespace Management
 
-The tenants supported by Alauda AI Platform are Kubernetes namespaces, which need to be managed in **Namespace Management** before they can be used as tenants of Alauda AI Platform.
+The tenants supported by Alauda AI Platform are Kubernetes namespaces, which need to be managed in **Namespaces** before they can be used as tenants of Alauda AI Platform.
 
 The procedure to create a namespace and add users to this namespace are as follows:
 
@@ -14,11 +14,11 @@ The procedure to create a namespace and add users to this namespace are as follo
     2. Create or select an existing project, and then click to enter the current project details page.
     3. Click **Namespace** > **Namespace**
     4. Click **Create Namespace**
-    5. In **Create Namespace** page, under **Pod Security Policies** section, select **privileged** as security standard for all three `enforce`, `audit` and `warn` security modes.
+    5. In the **Create Namespace** page, under **Pod Security Admission**, select **privileged** as the **Security Standard** for all three `enforce`, `audit`, and `warn` modes.
 
         :::warning
 
-        Security standard should be either blank or **privileged**, otherwise AI Inference workload may refuse to run.
+        The security standard should be either blank or **privileged**, otherwise AI Inference workloads may refuse to run.
 
         :::
 
@@ -31,4 +31,4 @@ The procedure to create a namespace and add users to this namespace are as follo
         - Editor: Users can create and delete workloads in the namespace and use resource quotas such as CPU and GPU to complete work
         - Owner: Users have the permission to manage this Alauda AI Platform namespace
         - Viewer: Users can only view the resources of the namespace and cannot create or delete workloads
-4. Return to Alauda AI Platform, click **Namespace Manage** in **Admin** > **Management Namespace**, and select the previously created namespace to complete the management
+4. Return to Alauda AI Platform, open **Namespaces** in the **Administrator** view, and import or select the previously created namespace to complete the management

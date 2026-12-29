@@ -4,7 +4,7 @@ weight: 70
 
 # Fine-tuning LLMs with Training Hub
 
-`training_hub` is a Python library that wraps several LLM post-training algorithms — Supervised Fine-Tuning (SFT), Orthogonal Subspace Fine-Tuning (OSFT), LoRA / QLoRA, and continued pre-training (CPT) — behind single function calls (`sft(...)`, `osft(...)`, `lora_sft(...)`) that handle single-GPU, multi-GPU, and multi-node training uniformly.
+`training_hub` is a Python library that wraps several LLM post-training algorithms — Supervised Fine-Tuning (SFT), Orthogonal Subspace Fine-Tuning (OSFT), LoRA / QLoRA, and continued pre-training (CPT) — behind single function calls (`sft(...)`, `osft(...)`, `lora_sft(...)`) that handle single-GPU, multi-GPU, and multi-node training uniformly. The comprehensive notebooks submit these algorithms as Kubeflow Trainer v2 `TrainJob`s; they do not require the Workbench kernel to import TrainingHub.
 
 - **Automatic memory management** — `max_tokens_per_gpu` caps GPU memory and auto-computes micro-batch size and gradient accumulation to hit your target `effective_batch_size`.
 - **OSFT** implements [Nayak et al., 2025 (arXiv:2504.07097)](https://arxiv.org/abs/2504.07097) — restricting weight updates to orthogonal subspaces prevents catastrophic forgetting without replay data.
@@ -35,9 +35,17 @@ workbench notebook or as a cluster `TrainJob`.
 ## Requirements
 
 - Alauda AI Workbench installed in your cluster.
-- A workbench with internet (or internal PyPI mirror), at least one NVIDIA GPU, and persistent storage for checkpoints.
+- A workbench with internet (or internal PyPI mirror), at least one NVIDIA GPU (CUDA), and persistent storage for checkpoints.
 - HuggingFace model name or local path.
 - Training data in JSONL format (see below).
+
+:::note Accelerator support
+`TrainingHub` (`training-hub`) supports **NVIDIA CUDA GPUs only** and does not support
+Huawei Ascend NPUs or other non-CUDA accelerators. The TrainJob notebooks route DPO and
+NPU SFT/LoRA through the LLaMA-Factory CANN runtime. Use the dedicated MindSpeed-LLM
+notebook for Ascend continued pre-training, and use the documented GPU-only path for
+OSFT and QLoRA.
+:::
 
 ## Data format \{#data-format}
 
@@ -58,14 +66,16 @@ Pre-tokenized datasets with `input_ids` / `labels` are supported via `use_proces
 
 ## Run the example notebooks
 
-Download into your workbench and execute cell-by-cell:
+The comprehensive notebooks are TrainJob submission notebooks. From a Workbench checkout, set `TRAINING_MODE=gpu` with `TRAINING_NAMESPACE`, `TRAINING_PVC`, model/data paths, and an existing CUDA `TrainingRuntime` to submit a real job. They use the Workbench service-account token instead of requiring `kubectl` or importing TrainingHub in the notebook kernel.
+
+Download into your Workbench and execute cell-by-cell:
 
 | Notebook | Algorithm | Download |
 |---|---|---|
-| SFT comprehensive tutorial | SFT | [`sft-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/sft-comprehensive-tutorial.ipynb) |
-| OSFT comprehensive tutorial | OSFT | [`osft-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/osft-comprehensive-tutorial.ipynb) |
-| QLoRA comprehensive tutorial | QLoRA | [`qlora-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/qlora-comprehensive-tutorial.ipynb) |
-| CPT comprehensive tutorial | CPT | [`cpt-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/cpt-comprehensive-tutorial.ipynb) |
+| SFT comprehensive tutorial | SFT | [`sft-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/sft-comprehensive-tutorial.ipynb) |
+| OSFT comprehensive tutorial | OSFT | [`osft-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/osft-comprehensive-tutorial.ipynb) |
+| QLoRA comprehensive tutorial | QLoRA | [`qlora-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/qlora-comprehensive-tutorial.ipynb) |
+| CPT comprehensive tutorial | CPT | [`cpt-comprehensive-tutorial.ipynb`](https://github.com/alauda/aml-docs/tree/master/docs/en/train/guides/notebooks/cpt-comprehensive-tutorial.ipynb) |
 
 Install and configure:
 
@@ -201,9 +211,11 @@ The output is a **LoRA adapter**, not a full checkpoint. To serve, load base + a
 `trl`, `peft`, and `bitsandbytes`. The default `lora_sft` backend is `unsloth`; for full
 control you can also drive `peft` + `bitsandbytes` directly on the same runtime image.
 
-**NPU:** bitsandbytes 4-bit is not available on Huawei Ascend. Use LoRA (without 4-bit) on
-the `llamafactory0.9-cann8.5-arm64` runtime (`finetuning_type: lora`) as the
-parameter-efficient path — see [Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx).
+**NPU:** `TrainingHub` and bitsandbytes 4-bit do not support Huawei Ascend NPUs or other
+non-CUDA accelerators. On Ascend NPU, use **`llama-factory`** (for example
+`finetuning_type: lora` on the `llamafactory0.9-cann8.5-arm64` runtime), **`torch_npu`**,
+or **`MindSpeed`** instead — see
+[Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx).
 :::
 
 ## Continued pre-training (CPT) \{#cpt}
@@ -256,8 +268,9 @@ general-domain text, and by following up with an SFT/OSFT pass (point `model_pat
 checkpoint). If forgetting is the primary concern, prefer **OSFT**.
 
 :::note
-**NPU:** Full-parameter continued pre-training also runs on Huawei Ascend via the
-`MindSpeed-LLM` runtime (`pretrain_gpt.py`). See
+**NPU:** `TrainingHub` does not support Huawei Ascend NPUs. For full-parameter continued
+pre-training on Huawei Ascend, use **`MindSpeed`** (`MindSpeed-LLM` `pretrain_gpt.py`),
+**`llama-factory`**, or **`torch_npu`** on a CANN runtime instead. See
 [Fine-tune and Pretrain on Ascend NPU](./fine-tune-and-pretrain-llms-on-ascend-npu.mdx) and
 the `qwen25_pretrain_verify.ipynb` recipe.
 :::
@@ -275,3 +288,7 @@ node_rank      = 0   # 1 on the worker
 ```
 
 All nodes need network reachability to `rdzv_endpoint` before training starts.
+
+To automate multi-node cluster orchestration across GPU workers without managing node IPs
+or ranks manually, see
+[Distributed LLM Post-Training with KubeRay RayJob](./kuberay-distributed-post-training.mdx).

@@ -1,0 +1,18 @@
+# Shared ReadWriteMany (RWX) PVC mounted at /mnt/training on the Ray head and
+# every GPU worker pod. Holds base models, JSONL datasets, verl Parquet caches,
+# custom reward scripts, and checkpoints.
+#
+# Replace <your-namespace> and <rwx-storage-class> with values from your cluster
+# (`kubectl get storageclass`).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llm-post-training
+  namespace: <your-namespace>
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: <rwx-storage-class>
+  resources:
+    requests:
+      storage: 200Gi

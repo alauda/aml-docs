@@ -63,7 +63,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   kubectl -n envoy-gateway-system get pod "$PROXY" \
     -o jsonpath='{.spec.initContainers[?(@.name=="ai-gateway-extproc")].args}' \
     | jq -r 'index("-metricsRequestHeaderAttributes") as $i | .[$i+1]'
-  # e.g. x-user-name:user,x-user-namespace:user_namespace,x-access-meta:client_id  (platform defaults)
+  # e.g. x-user-name:user,x-user-namespace:user_namespace,x-access-meta:client_id,x-maas-subscription:subscription,x-maas-tenant:tenant,x-maas-cost-center:cost_center,x-maas-organization-id:organization_id  (platform defaults)
   ```
 
   Then rewrite the controller's single flag with that full set **plus** `x-user-group:department`. Substitute the left side below with whatever the command above printed — do not drop any pair:
@@ -77,7 +77,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
   # Replace it with the UNION of existing pairs + the new one
   kubectl -n envoy-gateway-system patch deploy ai-gateway-controller --type json -p '[
     {"op":"replace","path":"/spec/template/spec/containers/0/args/'"$IDX"'",
-     "value":"--metricsRequestHeaderAttributes=x-user-name:user,x-user-namespace:user_namespace,x-access-meta:client_id,x-user-group:department"}
+     "value":"--metricsRequestHeaderAttributes=x-user-name:user,x-user-namespace:user_namespace,x-access-meta:client_id,x-maas-subscription:subscription,x-maas-tenant:tenant,x-maas-cost-center:cost_center,x-maas-organization-id:organization_id,x-user-group:department"}
   ]'
   # If the flag is not present anywhere (IDX is null), add it instead with the same full value:
   #   --type json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--metricsRequestHeaderAttributes=...,x-user-group:department"}]'
@@ -112,19 +112,19 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
 
   ### Collect the metric into the platform
 
-  The metric is emitted by the AI Gateway external processor (ExtProc), which runs as a sidecar on each data-plane proxy pod (declared as a Kubernetes native sidecar / `initContainer`) and exposes a Prometheus metrics endpoint on container port `1064` (named `aigw-metrics`). It is scraped directly from the proxy pods with a `PodMonitor`. For the platform workflow, see <ExternalSiteLink name="acp" href="observability/monitor/functions/manage_metrics.html" children="metrics management" />.
+  The metric is emitted by the AI Gateway external processor (ExtProc), which runs as a sidecar on each data-plane proxy pod (declared as a Kubernetes native sidecar / `initContainer`) and exposes a Prometheus metrics endpoint on container port `1064` (named `aigw-admin`). It is scraped directly from the proxy pods with a `PodMonitor`. For the platform workflow, see <ExternalSiteLink name="acp" href="observability/monitor/functions/manage_metrics.html" children="metrics management" />.
 
-  On the Alauda platform a `PodMonitor` for this sidecar is often **pre-installed**. Check first — a second `PodMonitor` on the same endpoint creates an overlapping scrape pool that scrapes every proxy pod twice, producing duplicate series under a different `job` label and **doubling** every `increase()`/`sum` in the dashboards and in the chargeback query (neither filters by `job`):
+  On the Alauda platform a `PodMonitor` for this sidecar is **pre-installed** by the MaaS chart as `maas-ai-gateway-extproc` (in the gateway namespace, usually `envoy-gateway-system`), targeting the `aigw-admin` port with the selector `app.kubernetes.io/managed-by=envoy-gateway,app.kubernetes.io/name=envoy`. Check first — a second `PodMonitor` on the same endpoint creates an overlapping scrape pool that scrapes every proxy pod twice, producing duplicate series under a different `job` label and **doubling** every `increase()`/`sum` in the dashboards and in the chargeback query (neither filters by `job`):
 
   ```bash
   kubectl get podmonitor -A \
     -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\t"}{.spec.podMetricsEndpoints[*].port}{"\n"}{end}'
-  # The Alauda platform ships `ai-gateway-extproc-metrics` targeting the `aigw-metrics`
-  # port. If any PodMonitor already lists `aigw-metrics`, SKIP the apply below and go
+  # The Alauda platform ships `maas-ai-gateway-extproc` targeting the `aigw-admin`
+  # port. If any PodMonitor already lists `aigw-admin`, SKIP the apply below and go
   # straight to the scrape check.
   ```
 
-  Only if no `PodMonitor` already targets `aigw-metrics`, discover the label your Prometheus operator uses to select `PodMonitor` objects (so the resource below is actually picked up) and create one:
+  Only if no `PodMonitor` already targets `aigw-admin`, discover the label your Prometheus operator uses to select `PodMonitor` objects (so the resource below is actually picked up) and create one:
 
   ```bash
   kubectl get prometheus -A \
@@ -146,16 +146,16 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
     selector:
       matchLabels:
         app.kubernetes.io/managed-by: envoy-gateway
-        app.kubernetes.io/component: proxy
+        app.kubernetes.io/name: envoy
     podMetricsEndpoints:
-      - port: aigw-metrics
+      - port: aigw-admin
         path: /metrics
         interval: 30s
   ```
 
   - `metadata.labels`: how Prometheus discovers the `PodMonitor`. Without the right label, the resource exists but is invisible to the scrape pipeline.
   - `spec.selector`: matches every Envoy Gateway data-plane proxy pod in the cluster. To restrict to one `Gateway`, replace it with `gateway.envoyproxy.io/owning-gateway-name: <gateway-name>` and `gateway.envoyproxy.io/owning-gateway-namespace: <gateway-namespace>`.
-  - `port: aigw-metrics`: the named port on the ExtProc sidecar that serves `/metrics` on container port `1064`.
+  - `port: aigw-admin`: the named port on the ExtProc sidecar that serves `/metrics` on container port `1064`.
 
   Confirm Prometheus is scraping the sidecar — and that **exactly one** scrape pool covers it (two pools means a duplicate `PodMonitor` is double-counting). Port-forward Prometheus and group the active targets by pool:
 
@@ -166,7 +166,7 @@ Create the `Gateway` and `AIGatewayRoute` in a dedicated namespace (for example 
 
   # Wait ~30s after applying a PodMonitor; the operator's config-reload is async.
   curl -s 'http://127.0.0.1:9090/api/v1/targets?state=active' \
-    | jq '[.data.activeTargets[] | select(.labels.endpoint=="aigw-metrics")]
+    | jq '[.data.activeTargets[] | select(.labels.endpoint=="aigw-admin")]
           | group_by(.scrapePool)
           | map({scrapePool: .[0].scrapePool, targets: length, health: .[0].health})'
   # expect: exactly ONE scrape pool covering the sidecar, health="up".

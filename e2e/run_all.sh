@@ -12,6 +12,13 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "${HERE}/lib.sh"
 
+# The portable training cases follow the selected device for SKIP_GPU/SKIP_NPU.
+case "${TRAINING_DEVICE:-gpu}" in
+  npu) training_cluster=NPU ;;
+  cpu) training_cluster=CPU ;;
+  *) training_cluster=GPU ;;
+esac
+
 # CASE_ID:CLUSTER:script
 CASES=(
   "C1:GPU:cases/c1_smoke_gpu.sh"
@@ -23,6 +30,8 @@ CASES=(
   # "C4:GPU:cases/c4_traininghub_osft.sh"
   "C5:GPU:cases/c5_trainer_v2_llamafactory.sh"
   "C6:GPU:cases/c6_volcanojob_llamafactory.sh"
+  "C19:${training_cluster}:cases/c19_llamafactory_lora.sh"
+  "C18:${training_cluster}:cases/c18_distributed_single_pod.sh"
   "C7:NPU:cases/c7_smoke_npu.sh"
   "C8:NPU:cases/c8_trainer_v2_mindspeed_npu.sh"
   "C9:NPU:cases/c9_qwen3_finetune_verify.sh"
@@ -34,14 +43,14 @@ CASES=(
   # C13 — QLoRA (4-bit NF4 LoRA) via training_hub.lora_sft on the traininghub
   # runtime. Self-contained synthetic model; SKIPs (rc=77) if no Ampere+ GPU
   # slice is schedulable or the available GPU is < sm_75 (bitsandbytes 4-bit).
-  # Defaults to the cluster-pullable build-harbor image (docker.io is blocked).
+  # Defaults to the public Docker Hub image; set C13_IMAGE or GPU_DH_MIRROR for a reachable registry.
   "C13:GPU:cases/c13_traininghub_qlora.sh"
   # C14 — continued pre-training (CPT) via training_hub.sft(is_pretraining=True).
   # Self-contained (synthetic base model + synthetic raw-text corpus, no fetch).
   # CPT is full-parameter SDPA — no sm_75 floor, so it runs on any schedulable
   # GPU slice (Ampere/Hopper/Pascal). SKIPs (rc=77) when the only Ampere GPU
   # (A30) is reserved by the persistent inference workload and no slice frees up;
-  # the orchestrator controls A30 capacity. Same build-harbor image as C13.
+  # the orchestrator controls A30 capacity. Same image as C13.
   "C14:GPU:cases/c14_traininghub_cpt.sh"
   "C16:FEAST:cases/c16_feast_offline_online.sh"
   # C17 — CPU Ray Data actor-pool smoke from run-ray-data-pipelines.mdx.

@@ -150,12 +150,14 @@ spec:
           cpu: "1"
           memory: 2Gi
       # 5. Required: select "ClusterServingRuntime" and the storageUri
-      runtime: aml-vllm-0.9.2-cuda-12.6
+      runtime: aml-vllm-0.23.0-cuda-13.0
       storageUri: hf://kubeflow-admin-cpaas-io/Qwen2.5-0.5B-Instruct:81e07c4246b054b3f3bd2b2c998fdd6da98b1d7f
     securityContext:
       seccompProfile:
         type: RuntimeDefault 
 ```
+
+`aml-vllm-0.23.0-cuda-13.0` is the built-in GPU runtime in Alauda AI Platform 2.10 (the built-in CPU runtime is `aml-vllm-0.23.0-cpu`). Confirm the runtime names installed in your cluster with `kubectl get clusterservingruntimes` and use the one that matches your accelerator and CUDA version.
 
 Then apply the YAML file to your cluster using `kubectl`:
 

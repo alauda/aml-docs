@@ -206,6 +206,10 @@ This review confirms that the intended vLLM arguments were applied to the servic
 
 ## For Multi-Node Deployments
 
+:::note
+**Known issues ECO-2154 and ECO-2153 (cross-node DP/PP):** cross-node data parallel (DP) and pipeline parallel (PP) deployments have been reported to fail in Alauda AI Platform 2.10.0 (`RunContainerError`, or not all LeaderWorkerSet members Ready). These issues are still under analysis; see [Release notes](../../../overview/release_notes.mdx) for status before you deploy cross-node DP/PP.
+:::
+
 Multi-node EP deployments require additional distributed runtime and networking configuration, including per-node launch settings, node roles, and data-parallel communication settings.
 
 :::warning

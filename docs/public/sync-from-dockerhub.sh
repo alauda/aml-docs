@@ -155,7 +155,7 @@ main() {
   if [ -z "$TARGET_REGISTRY" ] || [ -z "$TARGET_PROJECT" ] || [ -z "$TARGET_USER" ] || [ -z "$TARGET_PASSWORD" ]; then
     log "${RED}Error: Missing required environment variables.${NC}"
     log "Please provide the following environment parameters via export:"
-    log "  export TARGET_REGISTRY=build-harbor.alauda.cn"
+    log "  export TARGET_REGISTRY=registry.example.com"
     log "  export TARGET_PROJECT=mlops/workbench-images"
     log "  export TARGET_USER=admin"
     log "  export TARGET_PASSWORD=your_password"

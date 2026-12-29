@@ -1,5 +1,5 @@
 ---
-weight: 70
+weight: 60
 i18n:
   title:
     en: Train
@@ -9,8 +9,10 @@ title: Train
 
 # Train
 
-This chapter covers fine-tuning and pretraining, training runtime images, checkpointing and resuming TrainJobs and RayJobs, GPU slicing, and quota and scheduling governance for training jobs.
+Start with [Training Solutions](./guides/index.mdx) to run a local training demo or choose a recipe for your cluster.
 
-The components this chapter relies on are listed under Components below: Kueue handles queueing, quotas, and preemption, while Volcano and JobSet handle batch orchestration. Experiment tracking and model registration during training use [MLflow](../develop/components/mlflow/index.mdx) from the Develop chapter.
+This chapter covers Workbench and Kubeflow Notebooks, pipelines, experiment tracking, and distributed training with Kubeflow Trainer, KubeRay, and Spark. It also covers fine-tuning, training runtime images, checkpointing, GPU slicing, and workload quotas and scheduling.
+
+For deployment topics, see [Connections](../deploy/connections/index.mdx) and [Model Management](../deploy/model_management/index.mdx).
 
 <Overview />

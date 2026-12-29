@@ -12,9 +12,9 @@ If the **Alauda AI Essentials** cluster plugin was installed in a previous versi
 
 The script creates the following resources on the global cluster:
 
-- **OAuth2Client**: Enables SSO authentication for Alauda AI Platform via the platform Dex identity provider.
-- **Secret**: Stores the OIDC client credentials.
-- **ProductEntry**: Registers Alauda AI Platform as a product entry in the platform console, so it appears in the left navigation menu.
+- **Secret** `aml-oidc-secret` in the `cpaas-system` namespace: stores the OIDC client secret (`client-secret` key) referenced by the `OAuth2Client`.
+- **OAuth2Client**: Enables SSO authentication for Alauda AI Platform via the platform Dex identity provider. Its resource name defaults to `mfwwzs7sttsiiirdeu` and its client ID (`id`) defaults to `aml`; both can be overridden with the `OAUTH2CLIENT_NAME` and `OIDC_CLIENT_ID` environment variables.
+- **ProductEntry** `aml-<cluster-name>`: Registers Alauda AI Platform as a product entry in the platform console, so it appears in the left navigation menu.
 
 ## Prerequisites
 
@@ -49,7 +49,7 @@ The script reads the platform URLs and version from `productbase.product.alauda.
 
 ### Important notes
 
-**OIDC configuration**: The OIDC client credentials must match between the `OAuth2Client` resource on the global cluster and the `AmlCluster` in the target cluster. The `OAuth2Client` is named `aml` under the `cpaas-system` namespace. Its `secret` (or `secretRef`) must be consistent with `data.client-secret` in the Secret referenced by `AmlCluster` `spec.oidc.clientSecretName` (under the `kubeflow` namespace). If customization is needed, update both sides. Once the `OAuth2Client` exists, the script skips it—subsequent changes should be made directly to the resource.
+**OIDC configuration**: The OIDC client credentials must match between the `OAuth2Client` on the **global** cluster and the `AmlCluster` in the target cluster. On the global cluster, the `OAuth2Client` lives in the `cpaas-system` namespace: its resource name defaults to `mfwwzs7sttsiiirdeu` (override with `OAUTH2CLIENT_NAME`), its `id` (client ID) defaults to `aml` (override with `OIDC_CLIENT_ID`), and on ACP 4.3 and later it references the `aml-oidc-secret` Secret in the same namespace through `secretRef` (on earlier ACP versions the value is stored inline in `secret`). On the Alauda AI Platform installation cluster, the `AmlCluster` reads `data.client-secret` from the Secret named by `spec.oidc.clientSecretName` (default `aml-oidc-secret`, in the `kubeflow` namespace on that cluster). If customization is needed, update both sides. Once the `OAuth2Client` exists, the script skips it—subsequent changes should be made directly to the resource.
 
 **Multiple Alauda AI Platform installations**: The ProductEntry resource is named `aml-<cluster-name>`. If multiple Alauda AI Platform instances are deployed across different clusters, each will have a separate ProductEntry with the same display name "Alauda AI Platform". To distinguish them in the platform console navigation menu, edit the `spec.displayName` field of the corresponding ProductEntry. For example:
 

@@ -47,7 +47,7 @@ By deploying the Node Feature Discovery(NFD) cluster plugin and turning on the G
 
 
 #### Scheduling Inference Services based on the CUDA version
-  Starting from Alauda AI 1.5, the product will automatically schedule pod of inference services by the CUDA version. For earlier versions, you can follow the following steps:
+  Starting from Alauda AI Platform 1.5, the product will automatically schedule pod of inference services by the CUDA version. For earlier versions, you can follow the following steps:
   1. Determine which ClusterServingRuntime you need to select when creating an inference service.
   2. Parse the ClusterServingRuntime label:
     If `cpaas.io/accelerator-type` is nvidia, further parse `cpaas.io/cuda-version` (example 11.8).

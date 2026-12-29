@@ -4,6 +4,37 @@ weight: 10
 
 # Pre-installation Configuration
 
+## **Preparing cluster storage**
+
+Alauda AI Platform stateful components (including the Model Catalog and Model Registry CloudNativePG clusters) require a working **StorageClass** that can provision persistent volumes. On ACP this is usually provided by **Alauda Build of Rook-Ceph**; install it before Alauda AI Platform if the cluster has no default StorageClass.
+
+Set the StorageClass in the `default` `AmlCluster` instance:
+
+- `spec.values.global.storageClass` — the cluster-wide StorageClass used for platform stateful components.
+- `spec.components.registryCatalog.values.postgres.persistence.storageClassName` — the StorageClass used for the Model Catalog database (`existingClaim` is not supported by the CNPG-backed catalog database).
+
+For example, merge the following into the `default` `AmlCluster`:
+
+```yaml
+spec:
+  values:
+    global:
+      storageClass: <storage-class-name>
+  components:
+    registryCatalog:
+      values:
+        postgres:
+          persistence:
+            storageClassName: <storage-class-name>
+```
+
+Verify that the StorageClass exists and can provision PVCs before installing:
+
+```bash
+kubectl get storageclass
+kubectl get pvc -A | grep -i pending
+```
+
 ## **Preparing the Harbor Service**
 
 If you plan to use the **Model Catalog** feature, prepare an **Alauda Build of Harbor** service before installing Alauda AI Platform. The registry must meet the following requirements:

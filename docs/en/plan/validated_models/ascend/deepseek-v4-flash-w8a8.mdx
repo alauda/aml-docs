@@ -8,6 +8,10 @@ i18n:
 
 # DeepSeek-V4-Flash (W8A8)
 
+:::note
+**Known issues ECO-2154 and ECO-2153 (cross-node DP/PP):** in Alauda AI Platform 2.10.0, cross-node data parallel (DP) and pipeline parallel (PP) inference with an `LLMInferenceService` has been reported to fail: the member container can report `RunContainerError` (ECO-2154), or not all LeaderWorkerSet members become Ready (ECO-2153). These issues are still under analysis and may depend on the environment. The validation on this page used the Ascend vLLM-Ascend image and configuration stated on this page and remains the reference for that environment. Check [Release notes](../../../overview/release_notes.mdx) for the current status before you deploy cross-node DP/PP.
+:::
+
 `deepseek_v4`-architecture model — a 256-expert MoE with MLA + DSA sparse attention
 and a native MTP speculative head, served as **W8A8** (int8 attention + expert,
 ~280 GB weights, 70 shards, 43 layers). At ~280 GB the weights do not fit a single
@@ -108,10 +112,10 @@ store):
 
 | Spec | File |
 |---|---|
-| agg-mc-kv, DP2 × TP=8 | [`deepseek-v4-flash-w8a8-agg-mc-kv-llmisvc.yaml`](https://github.com/alauda/aml-docs/tree/master/docs/en/plan/validated_models/ascend/assets/deepseek-v4-flash-w8a8/deepseek-v4-flash-w8a8-agg-mc-kv-llmisvc.yaml) |
+| agg-mc-kv, DP2 × TP=8 | [`deepseek-v4-flash-w8a8-agg-mc-kv-llmisvc.yaml`](/plan/validated_models/ascend/assets/deepseek-v4-flash-w8a8/deepseek-v4-flash-w8a8-agg-mc-kv-llmisvc.yaml) |
 
 ```bash
-base=https://raw.githubusercontent.com/alauda/aml-docs/master/docs/en/plan/validated_models/ascend/assets/deepseek-v4-flash-w8a8
+base=https://<docs-host>/plan/validated_models/ascend/assets/deepseek-v4-flash-w8a8
 
 # 1. Import the ModelCar (OCI Image Layout tar) into your own registry once — the cluster
 #    pulls an OCI image, not the tar. skopeo does the multi-arch (amd64+arm64) push in one go:

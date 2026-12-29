@@ -30,14 +30,14 @@ The diagram below illustrates the architecture of the Alauda AI Platform.
 | Component | Description | Type | License |
 | --- | --- | --- | --- |
 | Model Catalog (Alauda AI Platform/Alauda AI Essentials) | Centralized repository for managing AI models and their metadata | Proprietary | Commercial |
-| Model Registry (Alauda support for Kubeflow Model Registry) | Keep track of AI model versions and metadata for each namespace | Open source | Apache Version 2.0 |
+| Alauda AI Platform Model Registry (based on Kubeflow Model Registry) | Keep track of AI model versions and metadata for each namespace | Open source | Apache Version 2.0 |
 | Datasets (Alauda AI Platform/Alauda AI Essentials) | Centralized repository for managing datasets and their metadata | Proprietary | Commercial |
 | Labeling (Alauda support for Label Studio) | Data labeling tool for creating labeled datasets | Open source | Apache Version 2.0 |
-| Feature Store (Alauda support for FeatureForm) | Centralized repository for managing and serving machine learning features | Open source | Mozilla Public License (MPL) |
+| Feature Store (Alauda Build of Feast) | Centralized repository for managing and serving machine learning features | Open source | Apache Version 2.0 |
 | Workbench (Alauda AI Workbench) | Web-based interface for managing AI projects, including model training and inference | Proprietary | Commercial |
 | Training Jobs (Alauda support for Kubeflow Trainer v2) | Kubernetes-native training job management | Open source | Apache Version 2.0 |
 | Kubeflow Pipelines (Alauda support for Kubeflow Base & Alauda support for Kubeflow Pipeline) | Workflow orchestration for AI pipelines | Open source | Apache Version 2.0 |
-| Guardrails (Coming soon) | AI safety and governance framework | Open source | Apache Version 2.0 |
+| Guardrails (Alauda Build of TrustyAI with NeMo Guardrails) | AI safety and governance: input and output content guardrails for MaaS models | Open source | Apache Version 2.0 |
 | Drift & Bias Detection (Alauda support for Evidently) | Monitoring for model performance degradation and bias | Open source | Apache Version 2.0 |
 | Experiment Tracking (Alauda support for MLFlow) | Tracking and comparing machine learning experiments | Open source | Apache Version 2.0 |
 
@@ -54,9 +54,3 @@ The diagram below illustrates the architecture of the Alauda AI Platform.
 | Training (Alauda support for Kubeflow Trainer v2) | Kubernetes-native training job management | Open source | Apache Version 2.0 |
 | Model Quantization | Tools integrated with the workbench for model quantization, e.g. llm-compressor etc. | Open source | - |
 | Evaluation | Tools integrated with the workbench for evaluating model performance, e.g. lm-evaluation-harness etc. | Open source | - |
-| Alauda Build of Llama Stack (deprecated) | Not recommended for use; no longer managed by AmlCluster in 2.9. Consider [Ogx](https://github.com/ogx-ai/ogx) as an alternative. | Open source | MIT |
-| Langchain | Tools integrated with the workbench for building LLM applications using Langchain | Open source | MIT |
-| Dify (Alauda support for Dify) | Platform for building AI assistants and chatbots | Open source | Apache Version 2.0 (modified) |
-| MCP Servers | Can integrate with various MCP servers | - | - |
-| Agent Tracing (Alauda support for MLflow) | Tracing and monitoring for AI agents | Open source | Apache Version 2.0 |
-| Agent Evaluation | Tools integrated with the workbench for evaluating AI agents, e.g. RAGAS etc. | Open source | - |
