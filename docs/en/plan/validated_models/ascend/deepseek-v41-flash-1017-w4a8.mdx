@@ -1,0 +1,279 @@
+---
+weight: 45
+i18n:
+  title:
+    en: DeepSeek-V4.1-Flash-1017 (W4A8)
+    zh: DeepSeek-V4.1-Flash-1017 (W4A8)
+---
+
+# DeepSeek-V4.1-Flash-1017 (W4A8)
+
+DeepSeek-V4.1-Flash-1017 served as **W4A8** (~493 GB checkpoint). It was validated on
+**6 × Atlas 800 A2 nodes = 48 × Ascend 910B2 64 GB** as a **4P+2D Prefill/Decode-disaggregated
+service**: four Prefill nodes (DP2 × PCP4 × TP1, EP8 per node) and two Decode nodes
+(DP8 × TP1, EP8 per node), with Mooncake KV transfer and a shared KV pool, through the
+product **MaaS gateway**.
+
+The model needs both NPU HBM and host memory: the routed experts, attention and head weights
+live in HBM, while the two Engram lookup tables are offloaded to host memory and mapped
+through `/dev/shm`.
+
+:::tip
+**In short — validated as a production 4P+2D service on 48 Ascend 910B2 cards.**
+
+- A controlled **1P1D** baseline ran **37 groups** (6 input lengths × 6 concurrency levels
+  plus one repeat) through MaaS: **1,684 / 1,684 requests succeeded**, 100% success, 0 prefix
+  cache reuse by design. On 256k input at concurrency 64 it completed 64/64 with mean TTFT
+  **462.7 s**, TPOT **20.55 ms** and end-to-end **483.7 s**.
+- The production **4P2D** deployment carried real traffic. An 80-minute observation window
+  completed **3,216 requests** with **TPOT 23.7 ms**, 100% of prompt KV coming from Prefill,
+  and **0 preemptions / 0 rejections / 0 restarts**. The busiest hour reached **354
+  requests/min (5.9 req/s)** with ~84% prefix-cache hits and zero preemptions all day.
+- Decode HBM headroom is intentionally thin: keep `HCCL_BUFFSIZE=1024`,
+  `max-num-batched-tokens=256` and `max-num-seqs=32` on Decode. The community tutorial values
+  `512 / 72` leave only 96–113 MiB free per card after warm-up and OOM under load.
+:::
+
+## Model identity
+
+| Field        | Value                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Publisher    | DeepSeek                                                                                                                              |
+| Architecture | DeepSeek-V4.1 hybrid-attention MoE; routed experts in HBM, two Engram lookup tables offloaded to host memory, DSpark speculative head |
+| Parameters   | ~549B (per `config.json`)                                                                                                             |
+| Context      | 1,048,576 (`--max-model-len 1048576`)                                                                                                 |
+| Quantization | W4A8 (`--quantization ascend`); ~493 GB checkpoint: 81 main shards + 4 Engram files                                                   |
+| Model source | ModelScope [`Eco-Tech/DeepSeek-V4.1-Flash-1017-w4a8`](https://www.modelscope.cn/models/Eco-Tech/DeepSeek-V4.1-Flash-1017-w4a8)        |
+
+## Validated hardware × stack
+
+| Platform                                                                          | Engine      | Version / configuration                | Status                                                                            |
+| --------------------------------------------------------------------------------- | ----------- | -------------------------------------- | --------------------------------------------------------------------------------- |
+| Atlas 800 A2 × 6 (Ascend 910B2 64 GB × 48) — **4 prefill nodes + 2 decode nodes** | vLLM-Ascend | `v0.32.0rc1` (CANN 9.2.1, vLLM 0.32.0) | ✅ 1P1D 37-group matrix (1,684/1,684) and production 4P2D real-traffic validation |
+
+Stack observed in the validated environment: Alauda AI Platform `2.9.0`, KServe
+`v0.21.0-1-beta.24`, InferNex Bridge `v26.9.0-rc.1`, NPU Serving Runtime
+`v1.0.1-beta.14`, NPU driver (HDK) `26.2.rc1`, firmware `9.2.0.2.200`.
+
+:::warning
+**HDK 26.2.rc1 / firmware 9.2.0.2.200 is required.** On the older 25.5.1 driver the Engram
+host-memory registration fails with `aclrtHostRegisterV2 failed: rc=507899`. All six nodes
+were upgraded to 26.2.rc1 / 9.2.0.2.200.
+:::
+
+## Model configuration
+
+| Parameter                   | Prefill (4 nodes)                                                                                                                                                                                                                                | Decode (2 nodes)                                                                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parallelism (per node)      | DP2 × PCP4 × TP1 → EP8                                                                                                                                                                                                                           | DP8 × TP1 → EP8                                                                                                                                                                                                                                      |
+| Replicas                    | 4 nodes                                                                                                                                                                                                                                          | 2 nodes                                                                                                                                                                                                                                              |
+| `--max-model-len`           | 1,048,576                                                                                                                                                                                                                                        | 1,048,576                                                                                                                                                                                                                                            |
+| `--max-num-batched-tokens`  | 5,376                                                                                                                                                                                                                                            | **256** (HBM guardrail; tutorial value 512 OOMs)                                                                                                                                                                                                     |
+| `--max-num-seqs`            | 14                                                                                                                                                                                                                                               | **32** (guardrail)                                                                                                                                                                                                                                   |
+| `--block-size`              | 128                                                                                                                                                                                                                                              | 128                                                                                                                                                                                                                                                  |
+| `--gpu-memory-utilization`  | 0.97                                                                                                                                                                                                                                             | 0.97                                                                                                                                                                                                                                                 |
+| `--quantization`            | `ascend` (W4A8)                                                                                                                                                                                                                                  | `ascend` (W4A8)                                                                                                                                                                                                                                      |
+| KV cache                    | profile-selected; 4.91 GiB/card ≈ 1,117,762 tokens/rank                                                                                                                                                                                          | fixed `--kv-cache-memory-bytes 4,600,000,000`; 4.28 GiB/card ≈ 1,073,833 tokens/rank                                                                                                                                                                 |
+| Prefix caching              | on (`--enable-prefix-caching`, `sha256_cbor`)                                                                                                                                                                                                    | off (`--no-enable-prefix-caching`)                                                                                                                                                                                                                   |
+| Graph mode                  | `--enforce-eager`                                                                                                                                                                                                                                | `FULL_DECODE_ONLY` + `enable_npugraph_ex`                                                                                                                                                                                                            |
+| Speculative decoding        | DSpark, 5 tokens                                                                                                                                                                                                                                 | DSpark, 5 tokens (`enforce_eager: true` on draft head)                                                                                                                                                                                               |
+| `--async-scheduling`        | —                                                                                                                                                                                                                                                | on                                                                                                                                                                                                                                                   |
+| Tool calls / reasoning      | `--tokenizer-mode deepseek_v41`, `--reasoning-parser deepseek_v41`, `--tool-call-parser deepseek_v41`, `--enable-auto-tool-choice`                                                                                                               | same                                                                                                                                                                                                                                                 |
+| Default thinking            | `--default-chat-template-kwargs={"enable_thinking":false}`                                                                                                                                                                                       | same value (must match Prefill)                                                                                                                                                                                                                      |
+| Engram                      | `{"cpu_offload":true,"dp_shared_memory":true}`                                                                                                                                                                                                   | same                                                                                                                                                                                                                                                 |
+| KV transfer                 | `MultiConnector`: `MooncakeHybridConnector` producer (`kv_port` 30000) + `AscendStoreConnector` producer                                                                                                                                         | `MultiConnector`: `MooncakeHybridConnector` consumer (`kv_port` 30100) + `AscendStoreConnector` consumer                                                                                                                                             |
+| Notable `additional-config` | `enable_cpu_binding`, `enable_fused_mc2:1`, `enable_shared_expert_dp`, `enable_flashcomm1:false`                                                                                                                                                 | `enable_npugraph_ex`, `enable_static_kernel:false`, `enable_cpu_binding`, `multistream_overlap_shared_expert`, `recompute_scheduler_enable`, `enable_flashcomm1:false`                                                                               |
+| Notable env                 | `HCCL_BUFFSIZE=1024`, `HCCL_OP_EXPANSION_MODE=AIV`, `HCCL_INTRA_ROCE_ENABLE=1`, `VLLM_USE_V2_MODEL_RUNNER=1`, `PYTORCH_NPU_ALLOC_CONF=expandable_segments:True`, `HF_HUB_OFFLINE=1`, `PYTHONHASHSEED=0`, `VLLM_KV_EVENTS_USE_INT_BLOCK_HASHES=1` | `HCCL_BUFFSIZE=1024`, `HCCL_INTRA_ROCE_ENABLE=1`, `VLLM_USE_V2_MODEL_RUNNER=1`, `PYTORCH_NPU_ALLOC_CONF=expandable_segments:True`, `HF_HUB_OFFLINE=1`, `PYTHONHASHSEED=0`, `VLLM_KV_EVENTS_USE_INT_BLOCK_HASHES=1`, `--enable-prompt-tokens-details` |
+
+**Mooncake KV pool.** Both roles mount a Mooncake store (`global_segment_size` 16 GiB per
+worker process, `use_ascend_direct: true`, `protocol: ascend`). Prefill contributes 2 workers
+× 16 GiB = 32 GiB per node; Decode contributes 8 workers × 16 GiB = 128 GiB per node. Decode
+turns off local prefix caching; prompt KV is consumed from the pool / Prefill transfer. In a
+production observation, 100% of Decode prompt tokens came from Prefill KV transfer.
+
+### Request path
+
+MaaS gateway → headless Service → platform PD `proxy-server` → Prefill (with the Decode
+selection) → Decode, with KV transferred through Mooncake. In the validated production
+deployment MaaS points directly at the PD proxy; the KServe gateway/EPP path is **not** on
+the production request path, and prefix reuse is provided by the Mooncake pool and Prefill
+prefix cache (~84% hit rate observed).
+
+## Deployment requirements
+
+These are not optional tuning knobs — each was required to make the service start in the
+validated environment:
+
+- **`/dev/shm` huge pages.** The two Engram tables are ~103 GiB each and live in `/dev/shm`.
+  The 64 KiB-page kernel needs `huge=advise`; without it, rank registration fails with
+  `aclrtHostRegisterV2 failed: rc=207001 size=98308270592`. Use a large memory-backed
+  `emptyDir` (320 GiB) and an init container running `mount -o remount,huge=advise /dev/shm`.
+  Confirm `ShmemHugePages` on the node rises to ~207 GiB.
+- **`/etc/hccn.conf` hostPath.** Mooncake's Ascend transport in RoCE mode reads the per-card
+  RoCE addresses from `/etc/hccn.conf`; the device plugin does not inject this file. Missing
+  it fails with `E19999: Device roce endpoint is unavailable`. Mount `/etc/hccn.conf`
+  read-only (and optionally `hccn_tool` for diagnostics).
+- **Runtime identity.** Run as uid 1000, gid 0 with a passwd ConfigMap (the image has no uid
+  1000 entry); no `hostIPC` / `privileged` / unlimited `memlock` is needed on the app
+  container.
+- **Weights on node-local storage.** Each node keeps a full copy of the ~493 GB checkpoint
+  on a local disk; cold start reads it in ~2.5 minutes (after ~6 minutes of NPU/HCCL engine
+  initialization). A shared network filesystem works but is much slower to load across all
+  engines. Set startup probe tolerance to 4 hours (`failureThreshold: 1440`).
+- **Warm-up after every engine rebuild.** Run a short warm-up against every new Prefill and
+  Decode pod before handing it production traffic; this compiles Triton kernels that would
+  otherwise make the first real request wait ~65 s/token prefill and may exceed client
+  timeouts.
+
+## Benchmark results
+
+### Controlled baseline — 1P1D, 37 groups
+
+A 2-node 1P1D service (one Prefill DP2 × PCP4, one Decode DP8) was driven through the MaaS
+gateway with `vllm bench serve` (from the engine image, on a separate cluster pod). Output
+was pinned to 1,024 tokens (`--ignore-eos`), temperature 0.0, random prompts with no shared
+prefix (`--random-prefix-len 0`), `--request-rate inf` (all requests sent at once), fixed
+non-colliding seeds per group, two warm-up runs at 64k/concurrency 32, 90 s cooldown between
+groups. Input lengths 1k / 8k / 32k / 64k / 128k / 256k, concurrency 2 / 8 / 16 / 32 / 64 / 128. All **1,684 requests completed (0 failures, 100% success)**, with zero prefix-cache
+hits by construction. One cell (64k, concurrency 32) was measured twice; the values below
+are its mean.
+
+**Mean TTFT (s), output fixed at 1,024 tokens**
+
+| Input / output |     c2 |     c8 |     c16 |     c32 |     c64 |    c128 |
+| -------------- | -----: | -----: | ------: | ------: | ------: | ------: |
+| 1k/1k          |  1.068 |  1.372 |   1.736 |   2.444 |   3.622 |   6.018 |
+| 8k/1k          |  1.831 |  3.400 |   5.165 |   8.661 |  15.732 |  29.295 |
+| 32k/1k         |  4.964 |  9.990 |  16.732 |  31.739 |  57.634 | 111.068 |
+| 64k/1k         |  8.782 | 18.692 |  32.189 |  58.980 | 112.365 | 219.766 |
+| 128k/1k        | 16.790 | 37.605 |  64.183 | 118.495 | 226.082 | 443.837 |
+| 256k/1k        | 33.374 | 74.855 | 130.145 | 241.949 | 462.695 | 908.423 |
+
+**Mean TPOT (ms)**
+
+| Input / output |    c2 |    c8 |   c16 |   c32 |   c64 |  c128 |
+| -------------- | ----: | ----: | ----: | ----: | ----: | ----: |
+| 1k/1k          | 19.26 | 22.04 | 26.52 | 29.78 | 29.16 | 34.41 |
+| 8k/1k          | 19.49 | 22.23 | 18.46 | 24.39 | 25.54 | 29.18 |
+| 32k/1k         | 19.56 | 23.89 | 25.50 | 21.37 | 24.12 | 23.98 |
+| 64k/1k         | 31.04 | 21.13 | 21.58 | 22.91 | 21.57 | 22.05 |
+| 128k/1k        | 19.01 | 21.43 | 23.94 | 21.69 | 23.83 | 23.67 |
+| 256k/1k        | 16.44 | 20.82 | 19.35 | 20.44 | 20.55 | 19.84 |
+
+**Mean end-to-end latency (s)**
+
+| Input / output |    c2 |    c8 |    c16 |    c32 |    c64 |   c128 |
+| -------------- | ----: | ----: | -----: | -----: | -----: | -----: |
+| 1k/1k          | 20.78 | 23.92 |  28.86 |  32.91 |  33.45 |  41.22 |
+| 8k/1k          | 21.77 | 26.14 |  24.05 |  33.61 |  41.86 |  59.14 |
+| 32k/1k         | 24.98 | 34.43 |  42.82 |  53.60 |  82.31 | 135.60 |
+| 64k/1k         | 40.54 | 40.31 |  54.27 |  82.42 | 134.43 | 242.32 |
+| 128k/1k        | 36.24 | 59.53 |  88.67 | 140.68 | 250.46 | 468.05 |
+| 256k/1k        | 50.19 | 96.15 | 149.94 | 262.86 | 483.72 | 928.72 |
+
+:::note
+**How to read the matrix.** Long-input groups are **Prefill-bound**: with 256k input and
+concurrency 64/128 the queue dominates TTFT (462.7 s / 908.4 s mean), while TPOT stays around
+20 ms because PD separation isolates decode from prefill. Short inputs scale throughput with
+concurrency (1k/concurrency 128 sustains 1,882 output tok/s). These numbers are for **one
+Prefill + one Decode node (16 cards)** with zero prefix reuse; they are not directly
+comparable with the 4P+2D production throughput, and they are not comparable with the
+two-scenario 8k/17.5k tables used by the other Ascend pages on this site.
+:::
+
+### Production 4P+2D real-traffic validation
+
+The production topology adds a fourth Prefill node and a second Decode node (48 cards) and
+serves real non-streaming business traffic through MaaS. Load is not synthetic: input lengths
+are heavy-tailed, most requests reuse a long multi-turn prefix, and output lengths vary with
+thinking mode.
+
+**80-minute production observation (2 Decode nodes, 3,216 completed requests)**
+
+| Metric                                        | Value                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Requests completed                            | 3,216 (2,085 / 1,131 across the two Decode nodes)                            |
+| Mean input / output tokens                    | ~20,581 / ~160                                                               |
+| TPOT                                          | **23.7 ms/token** on both Decode nodes (~42 output tok/s per active request) |
+| Decode-side TTFT (includes queueing)          | 434–472 ms (queueing 182–197 ms)                                             |
+| Speculative acceptance                        | 52.8–53.5%; 3.67–3.70 tokens per speculative step                            |
+| Prompt token source                           | **100% from Prefill KV transfer**, 0% locally recomputed                     |
+| Preemptions / admission rejections / restarts | **0 / 0 / 0**                                                                |
+| Remaining HBM per card                        | 594–595 MiB (node A) / 730–731 MiB (node B)                                  |
+
+**Production traffic profile and end-to-end service metrics**
+
+| Dimension                                      |   P50 |    P90 |     P99 |
+| ---------------------------------------------- | ----: | -----: | ------: |
+| Input tokens / request                         | 7,879 | 80,005 | 198,809 |
+| Computed (non-cached) prefill tokens / request | 1,458 |  9,868 |  39,025 |
+| Output tokens / request                        |   373 |  1,902 |   8,477 |
+| End-to-end latency                             |   8 s |   49 s |   218 s |
+
+:::note
+The input distribution holds over the whole day; output and end-to-end latency are taken
+from the window after the client-side 60 s read timeout was fixed (otherwise long responses
+were cut before completion), so they are representative of the served workload after the
+fix, not of the earlier timeout-limited window.
+:::
+
+- Peak arrival rate: **354 requests/min = 5.90 req/s** (5.9 × 20.6 s ≈ 122 in-flight
+  requests by Little's law).
+- Prefix-cache hit rate: **~84%** (83.7% measured over the day; 81.6–97.6% across business
+  hours). Peak-hour Prefill load: ~163k input tok/s, ~19.6k computed tok/s, ~4.0k output
+  tok/s.
+- Full-day totals: 62,975 Prefill requests, 1.849B input tokens (85.3% cache hit; 271M
+  computed), 42.73M generated tokens, **0 preemptions and 0 admission rejections**.
+- KV utilization on Decode peaked at **94.7%**, per-card HBM at **98.9%**, with no
+  preemption. At a 70k-token context a Decode rank holds about **15 concurrent requests**
+  before KV, rather than the 25-request slot cap, becomes the limit.
+
+:::note
+**Decode HBM headroom is the main guardrail.** Decode weights + fixed KV
+(`--kv-cache-memory-bytes=4.6e9`) + graph capture leave only ~2 GiB for activation, HCCL
+buffers and Mooncake; because the fixed KV budget skips memory profiling, the engine
+reserves **zero** activation headroom. `HCCL_BUFFSIZE=1024` (down from 1800) and
+`256 / 32` (down from 512 / 72) are both required. Measured after warm-up: 767–785 MiB free
+per card; forcing one Decode to 25 concurrent requests per rank for ~12 minutes at full
+load (256 × 8k-output requests) completed 256/256 with minimum 605 MiB free, 0 restarts
+and 0 OOM. Restoring `512 / 72` leaves only 96–113 MiB after warm-up and reproduces OOM.
+Alert when per-card free HBM drops below ~300 MiB or `vllm:num_preemptions_total` becomes
+non-zero.
+:::
+
+## Operational caveats
+
+- **Thinking is off by default on both Prefill and Decode.** Clients must send
+  `chat_template_kwargs: {"enable_thinking": true}` to enable reasoning; a top-level
+  `reasoning_effort` alone no longer enables it when the server default is set. Prefill and
+  Decode **must use identical defaults** — different prompt tokenization means Decode cannot
+  find Prefill's KV and falls back to recomputing the prompt.
+- **Non-streaming long requests have a hard wall.** Non-streaming responses send no bytes
+  while generating, so a gateway/client idle timeout acts as a total-duration cap. The
+  MaaS gateway default stream idle timeout was 300 s and was raised to **900 s**; with a
+  client-side 600 s timeout the effective limit is **min(600 s, 900 s) = 600 s**, roughly
+  15k–18k output tokens at peak load. Streaming requests reset the timer on every chunk.
+- **Cache-token accounting.** Decode needs `--enable-prompt-tokens-details`; without it
+  `usage.prompt_tokens_details` is `null` and clients cannot see cached tokens even though
+  the prefix cache and Mooncake pool are hitting.
+- **PD proxy readiness (ECO-2561).** The platform `proxy-server` template had no
+  `readinessProbe`: after a restart the Pod became Ready about 7 s before listening on
+  `proxy-port`, so clients received connection-refused 502/503 during the switch. Add a
+  `GET /health` readiness probe on `proxy-port` (period 3 s, timeout 2 s, failureThreshold
+  3; `/health` returns 200 only when routing is initialized and at least one Prefill and one
+  Decode are available). The proxy also must not be the only bottleneck for long-prefill
+  paths — keep the MaaS→proxy Service headless (or ensure TCP keep-alive) and set the
+  gateway stream idle timeout above the client timeout.
+- **Long thinking-enabled generations vary.** The same request body can produce materially
+  different thinking lengths and end-to-end times (the production profile includes 300 s
+  client cancels). This is not a capacity limit by itself; size client timeouts and monitor
+  end-to-end P99 rather than engine-side TTFT for non-streaming workloads.
+- **`--max-model-len=1048576` also changes the hybrid-KV per-token budget.** Reducing it to
+  294912 reduced Prefill KV capacity from 1,117,762 to 883,828 tokens/rank. Keep
+  `1048576` when 1M context is part of the contract.
+- **Scale-out ratio is Prefill-heavy.** The validated 4+2 split matches the observed
+  workload: a single Prefill under synthetic 256k load handled ≈19.5k input tok/s, while the
+  production peak hour asked for ~163k raw input tok/s (~19.6k computed tok/s after ~84%
+  prefix reuse). Two Decodes reached ~4.0k output tok/s in the peak hour with KV at 94.7%
+  and zero preemptions; do not scale the 1P1D single-Decode output ceiling linearly without
+  accounting for output-length mix and thinking mode.
