@@ -154,6 +154,20 @@ Download the operator bundle packages for the following operators, then upload t
 
 In **Administrator** > **MarketPlace** > **OperatorHub**, find the `kfbase-operator` and click **Install**. Then open the **All Instances** tab and create a `KubeflowBase` CR with `spec.global.kubeflowHost` set to your Kubeflow domain. The operator uses the platform's Dex endpoints by default. To use an alternative platform address or a different Dex instance, see the [Kubeflow FAQ](./faq.mdx#how-to-configure-kubeflow-to-use-an-alternative-platform-address-for-login).
 
+:::info Before creating the `KubeflowBase` CR
+Verify that the `kubeflow-oauth2-proxy` namespace does not already exist:
+
+```bash
+kubectl get namespace kubeflow-oauth2-proxy
+```
+
+The `KubeflowBase` chart keeps this namespace when the CR is deleted. If you reinstall `KubeflowBase`, either create the new CR with the exact same `metadata.name` and `metadata.namespace` as the previous CR, or delete the `kubeflow-oauth2-proxy` namespace before creating the new CR:
+
+```bash
+kubectl delete namespace kubeflow-oauth2-proxy --ignore-not-found
+```
+:::
+
 :::info Note for `kfbase-operator` v26.3.6 and earlier
 If the Istio ingress gateway ServiceAccount, SDS Role, and RoleBinding are not already present, add the following in the YAML editor when creating the `KubeflowBase` CR so the operator creates them. If Istio already manages them, leave the setting at its default of `true`.
 
