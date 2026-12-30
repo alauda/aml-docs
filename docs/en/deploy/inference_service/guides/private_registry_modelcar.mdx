@@ -1,0 +1,156 @@
+---
+weight: 42
+i18n:
+  title:
+    en: Deploy Catalog Models from a Private Registry
+    zh: 从模型目录部署私有仓库中的模型
+---
+
+# Deploy Catalog Models from a Private Registry
+
+You can keep the ModelCar project in Harbor private and deploy the model from **Model Catalog**. A cluster administrator grants pull access to the namespace where the inference service will run. Users can then deploy from the model details page without entering registry credentials.
+
+The catalog supplies the model address through a **URI** connection. The inference Pod gets pull credentials from its Kubernetes ServiceAccount. The upload login stays on the import machine. Importing a namespace into Alauda AI Platform does not automatically grant access to a private model registry.
+
+## Check the model address and runtime
+
+1. [Import the model image](./offline_modelcar_import.mdx) into the private registry. Use a separate account with push access for the import.
+2. In **Model Serving > Model Catalog** (called **AI Hub > Model Catalog** in some consoles), open the model details and compare the complete artifact URI with the image you imported. For example, a built-in model might have the following address.
+
+   ```text
+   oci://registry.example.com:443/mlops/modelcar-deepseek-v4-flash-w4a8-mtp:v0.1.0
+   ```
+
+   Use the tag shown in your catalog. For built-in entries that start with `oci://${registry-address}/mlops/`, set **Model OCI Registry Address** to `registry.example.com:443` in the [cluster configuration](../../../installation/ai-cluster.mdx#configure-model-catalog). This setting affects all entries that use the placeholder. The catalog supplies the project path. If you imported into a different project, update the catalog entry or copy the image to the expected path.
+3. Confirm that the inference nodes can reach the registry over HTTPS and trust its certificate. Select a runtime that supports the model and the available hardware.
+
+:::warning
+Kubernetes copies the ServiceAccount's pull secrets into a new Pod only when the Pod's `imagePullSecrets` list is empty or omitted. If the runtime template sets only `global-registry-auth`, the Pod will miss the private model credentials even after you configure the namespace.
+:::
+
+## Grant the namespace pull access
+
+Perform these steps as an administrator on **the cluster that runs the inference Pods**. Repeat them for each authorized namespace. The examples use the inference namespace `team-a` and an administrator-managed namespace named `kubeflow` for the source Secret. Substitute the names used in your environment.
+
+### 1. Check the target namespace
+
+[Import the namespace](../../../administer/multi_tenant/namespace-manage.mdx) into Alauda AI Platform if necessary. Confirm that the cluster has a matching `AmlNamespace` resource and supports `fromRegistry`.
+
+```bash
+kubectl config current-context
+ns=team-a
+kubectl get amlnamespace "$ns"
+kubectl explain amlnamespace.spec.config.fromRegistry
+kubectl -n "$ns" get serviceaccount default \
+  -o jsonpath='{.imagePullSecrets[*].name}{"\n"}'
+```
+
+Record the existing pull secrets. For example, the platform may already provide `global-registry-auth` for the runtime image. In this case, add only the private model registry in step 3.
+
+### 2. Create a read-only registry Secret
+
+Grant a registry account pull access only to the model project, such as `mlops`. Workloads using the namespace's `default` ServiceAccount can use this access. Restrict who can read Secrets, edit `AmlNamespace` resources, or create workloads in the namespace.
+
+Create a `kubernetes.io/basic-auth` Secret in a namespace that the AML controller can read. If you already have a suitable Secret with `username` and `password` keys, reuse it. The example reads each value from a protected file with no trailing newline.
+
+```bash
+kubectl -n kubeflow create secret generic model-pull-readonly \
+  --type=kubernetes.io/basic-auth \
+  --from-file=username=/run/secrets/registry/username \
+  --from-file=password=/run/secrets/registry/password
+```
+
+### 3. Add the registry to the existing AmlNamespace
+
+Edit the cluster-scoped resource named after the inference namespace.
+
+```bash
+kubectl edit amlnamespace "$ns"
+```
+
+Merge the following entry into `spec.config.fromRegistry`. Preserve other registry entries and settings.
+
+```yaml
+spec:
+  config:
+    fromRegistry:
+      - endpoint: https://registry.example.com:443
+        secretName: model-pull-readonly
+        secretNamespace: kubeflow
+```
+
+- Use an HTTPS endpoint with the exact host and port from the OCI URI. Leave out the project, repository, and tag.
+- Set `secretNamespace` to the namespace containing the source Secret from step 2.
+- Check for duplicate host and port pairs in `fromRegistry` and `buildRegistry`. The controller stores one credential per host and port, so a later entry can overwrite the earlier one.
+
+### 4. Verify the generated pull secret
+
+The AML controller creates or updates `aml-image-basic-auth` in the inference namespace and adds it to the `default` ServiceAccount. Check the Secret type and references without printing credential values.
+
+```bash
+kubectl -n "$ns" get secret aml-image-basic-auth \
+  -o custom-columns='NAME:.metadata.name,TYPE:.type'
+kubectl -n "$ns" get serviceaccount default \
+  -o jsonpath='{.imagePullSecrets[*].name}{"\n"}'
+```
+
+Expect the type `kubernetes.io/dockerconfigjson`. If both registries require authentication, the list should include both the existing platform secret and the generated model secret, for example `global-registry-auth aml-image-basic-auth`. If the service uses a different ServiceAccount, check its pull secrets separately.
+
+### 5. Check the runtime template
+
+For a cluster-wide runtime, list the runtime names and inspect the one you plan to use.
+
+```bash
+kubectl get clusterservingruntimes
+rt=replace-with-runtime-name
+kubectl get clusterservingruntime "$rt" \
+  -o jsonpath='{.spec.imagePullSecrets[*].name}{"\n"}'
+```
+
+For a namespace-scoped runtime, use `kubectl -n "$ns" get servingruntime "$rt"` with the same output option. For an LLM Inference Service, check the worker template in the selected `LLMInferenceServiceConfig`.
+
+An empty result allows inheritance if the service also leaves the list empty. If the template specifies only the platform secret, select a [compatible runtime](./custom_inference_runtime.mdx) that inherits the list, or ask the runtime administrator to include all required secrets. Keep the platform credentials if the runtime image also requires authentication.
+
+## Deploy from Model Catalog
+
+1. In **User View**, select the authorized namespace and open **Model Catalog** under **Model Serving** or **AI Hub**.
+2. Open the model details and select **Deploy Service > Inference Service**. For an LLM deployment using InferNex, select **LLM Inference Service** if available.
+3. If the console reports a missing artifact, verify the image in the registry with the read-only account before continuing. An anonymous check can fail for a private project.
+4. Keep the prefilled **URI** connection. Confirm the artifact address, select the compatible runtime, and configure the service name, resources, and replicas.
+5. Submit the service and wait for a ready replica. Send a request to the inference endpoint and confirm that the model returns a valid response.
+
+Selecting an [OCI connection](../../connections/using_connections.mdx) manually is a separate workflow in the inference service creation form. Creating an OCI connection does not attach it to deployments from the catalog.
+
+## Verify the running Pod \{#verify-the-running-pod}
+
+For a standard InferenceService, set `ns` and `svc` to the target namespace and service name.
+
+```bash
+ns=team-a
+svc=my-model
+kubectl -n "$ns" get inferenceservice "$svc"
+kubectl -n "$ns" get pods -l "serving.kserve.io/inferenceservice=$svc"
+```
+
+For an LLM Inference Service, locate the worker Pods from the service details instead. Set `pod` to the name of a new Pod that pulls the model. Check the actual ServiceAccount, pull secret names, images, and pull events.
+
+```bash
+pod=replace-with-pod-name
+kubectl -n "$ns" get pod "$pod" \
+  -o custom-columns='SA:.spec.serviceAccountName,PULL:.spec.imagePullSecrets[*].name,INIT:.spec.initContainers[*].image,IMAGES:.spec.containers[*].image'
+kubectl -n "$ns" get events --field-selector "involvedObject.name=$pod" \
+  --sort-by=.metadata.creationTimestamp
+```
+
+Verify that the model image matches the catalog URI and that the Pod has the credentials for both the runtime and the model when required. A cached image alone cannot confirm registry access. For the first test, use a private image that the node must pull or confirm an authenticated pull in the registry logs.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The generated Secret is missing | Check the source Secret name, namespace, keys, and controller access. Verify the saved `fromRegistry` entry on the inference cluster. |
+| The ServiceAccount has both secrets but the Pod has only one | Check the actual ServiceAccount and the pull list in the service and runtime templates. After correcting the configuration, roll out a new Pod. Existing Pods retain their original list. |
+| `ErrImagePull` or `ImagePullBackOff` with 401 or 403 | Identify the failing image in Pod events. For the model, check the endpoint and project pull permission. For the engine, check the platform secret. |
+| Certificate error or `manifest unknown` | Check node CA trust, the project path, the tag, and the image architecture. The CA used by the import tool applies only to the import machine. |
+
+To rotate credentials, create a new read-only Secret, update the `fromRegistry` reference, and verify a fresh pull before revoking the old account. To withdraw access, revoke it in the registry and check the generated Secret and ServiceAccount. Removing the last entry may leave the previous Secret in the namespace.

@@ -8,19 +8,21 @@ i18n:
 
 # Model Catalog
 
-Model Catalog lists the models a platform can deploy without preparing them by hand. A catalog entry records the model artifact as an OCI image, so publishing an inference service from the catalog only needs a runtime and resources.
+Model Catalog lists models that users can deploy from the console. A catalog entry supplies the OCI address of the model image. The inference nodes need access to that image.
 
-This page covers the parts of Model Catalog that an administrator or a user notices in day-to-day use. To import the platform's built-in model images, see [Importing built-in model images for catalog](../../installation/ai-cluster.mdx).
+To prepare the images, see [Importing built-in model images for catalog](../../installation/ai-cluster.mdx#importing-built-in-model-images-for-catalog). If the registry requires authentication, [grant the inference namespace pull access and deploy from the catalog](../inference_service/guides/private_registry_modelcar.mdx).
 
 ## Catalog data updates itself
 
-The catalog data ships as an OCI image. The platform resolves the image's tag to a digest and pins that digest, then checks the tag again every 5 minutes. When the digest changes, the pinned value is updated and the new catalog data rolls out.
+The catalog data ships as a separate OCI image. Granting a namespace access to model weights does not configure access to the catalog data image.
+
+The platform resolves the image's tag to a digest and pins that digest, then checks the tag again every 5 minutes. When the digest changes, the pinned value is updated and the new catalog data rolls out.
 
 - Because the catalog is pinned by digest, a rebuilt tag that happens to carry the same version notifies the platform and produces a new rollout.
 - Because the pin is re-checked on a timer, an environment with no access to the registry keeps serving the catalog it already has; a failed check is retried on the next interval and does not clear the catalog.
 - The pinned digest is recorded on the `ModelCatalog` resource as the `aml.cpaas.io/catalog-data-digest` annotation.
 
-Nothing needs to be configured for this: it follows the catalog image named in the installation values. If you run a private mirror, point the catalog image at it and the same pin-and-poll behaviour follows the mirrored tag.
+Nothing needs to be configured for this: it follows the catalog image named in the installation values. If you use a mirror, verify that the catalog controller can resolve the mirrored tag and that the catalog workload can pull the data image.
 
 ### Check catalog rollout
 
@@ -69,7 +71,7 @@ The catalog records where each model artifact lives. When the recorded artifact 
 
 - Publishing prompts for confirmation before it continues, and the pod will fail with an image pull error if the artifact really is gone.
 - An artifact appears missing when it was never pushed, when it was garbage-collected, or when the registry the catalog was told about is not the registry the nodes pull from. Check the registry address in the installation values before assuming the model was deleted.
-- The marker reflects the registry lookup at publish time. It is not a continuous scan, so a model that was available earlier can still turn out to be missing later.
+- For a private model, the catalog check can receive HTTP 401 when it tries to read an artifact anonymously. Verify the image with authorized access and [check the inference Pod](../inference_service/guides/private_registry_modelcar.mdx#verify-the-running-pod) before concluding that the artifact is missing.
 
 ## Related
 

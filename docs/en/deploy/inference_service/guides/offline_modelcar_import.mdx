@@ -39,7 +39,7 @@ python3 modelcars.py load --bundle /data/transfer
 - **Target project and quota**: Imported images are stored at `<registry>/<project>/<name>:<tag>`. The project must already exist, have enough quota for the image and temporary uploads, and grant push access to the import account. Project names accept lowercase letters, digits, and `._-` only. `load` prompts for the project and defaults to `mlops`; use `--project` to set it non-interactively.
 - **CA certificate**: `--ca` accepts a single `.crt` file path, not a directory. For example, `--ca ~/certs/harbor.crt`. Omit it when the registry certificate is signed by the system trust chain. Obtain the CA certificate from the registry administrator.
 - **Registry login**: `load` stores login credentials in `~/.config/containers/auth.json`, or in the file named by `REGISTRY_AUTH_FILE`, and reuses them for the same registry. Use `--authfile` to select another file. Use a separate account for imports and for inference pulls when possible.
-- **Pull access**: Models deployed from Model Catalog must be pullable anonymously from inference nodes, so the corresponding registry project must allow anonymous reads. If the project is private, select an [OCI connection](../../connections/using_connections.mdx) with pull access in the inference service form. Before reusing a platform installation registry, confirm that it is permitted to store model images.
+- **Pull access**: For a private registry, [grant the inference namespace pull access](./private_registry_modelcar.mdx) before deploying from Model Catalog. For a public project, verify that the inference nodes can pull anonymously. Before reusing a platform installation registry, confirm that it is permitted to store model images.
 - **Disk space**: The `modelcar-bge-m3:2.10` offline package is about 4.28 GiB. With `save` or `--archive`, packaging and extraction each need space for a copy of roughly 4.3 GiB. Model weights usually compress poorly.
 
 ## Download and Package on a Connected Machine
@@ -163,9 +163,11 @@ python3 modelcars.py verify /data/transfer/models.json \
 
 Importing an image does not automatically add or update it in Model Catalog, and it does not change the global registry address.
 
-- If Model Catalog already contains the correct entry and address, hand the imported image over for acceptance testing.
+- Match the entire catalog URI to the imported image. For example, importing into `foo` does not change a built-in catalog path that starts with `mlops/`. Use the project shown in the catalog or update the entry.
 - To add a model or change its version, first verify every artifact referenced by that catalog release, then update the catalog data image as described in [Importing Built-in Model Images for Catalog](../../../installation/ai-cluster.mdx#importing-built-in-model-images-for-catalog). Keep the previous catalog available for rollback.
 - This tool handles the ModelCar image only. Transfer the catalog data image, signatures, and attachments separately.
+
+For a private project, follow [Deploy Catalog Models from a Private Registry](./private_registry_modelcar.mdx) to grant pull access, deploy from the model details page, and verify the inference Pod. The login used by `load` applies only to the import machine.
 
 ## Troubleshooting
 
