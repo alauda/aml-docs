@@ -151,6 +151,60 @@ kubectl -n data-science-project get pods -l component=data-science-pipelines
 
 You should see `Ready=True`, `DatabaseAvailable=True`, and `ObjectStoreAvailable=True`, and the `ds-pipeline-*` pods (APIServer, persistence agent, scheduled-workflow, workflow controller, MLMD) `Running`.
 
+## Enable managed AutoML pipelines (optional) \{#enable-managed-automl-pipelines\}
+
+DSPO can automatically preload reusable AutoGluon training pipelines from the
+bundled `pipelines-components` image when the DSPA API server starts. Add
+`spec.apiServer.managedPipelines` to your `DataSciencePipelinesApplication`:
+
+```yaml
+spec:
+  apiServer:
+    enableOauth: false
+    enableSamplePipeline: false
+    managedPipelines:
+      pipelines:
+        - name: autogluon-tabular-training-pipeline
+        - name: autogluon-timeseries-training-pipeline
+      # Optional: cap the shared emptyDir volume used to stage compiled YAMLs (default: 1024Mi).
+      volumeSizeLimit: 1024Mi
+```
+
+Available `spec.apiServer.managedPipelines` fields:
+
+| Field | Required | Description |
+|---|---|---|
+| `pipelines` | Yes (when enabled) | List of managed pipeline keys to compile and import (`autogluon-tabular-training-pipeline`, `autogluon-timeseries-training-pipeline`). Duplicate names are rejected. |
+| `image` | No | Override the `pipelines-components` init container image. Omit to use the operator's bundled `IMAGES_PIPELINESCOMPONENTS` image (recommended for air-gapped clusters). |
+| `volumeSizeLimit` | No | Size limit of the `emptyDir` volume staging compiled pipeline YAMLs. Default: `1024Mi`. |
+| `resources` | No | CPU/memory requests and limits for the `init-managed-pipelines` init container. |
+
+:::note
+The managed AutoGluon pipelines request a `12Gi` `ReadWriteOnce` workspace PVC
+for intermediate training splits. Ensure the cluster has a default
+`ReadWriteOnce` StorageClass configured. Avoid setting
+`spec.apiServer.customServerConfigMap` solely to configure a workspace
+StorageClass when a default StorageClass already exists, because a custom server
+ConfigMap overrides the DSPO-managed server config (including automatic MLflow
+plugin configuration).
+:::
+
+When `managedPipelines.pipelines` is set, DSPO adds an `init-managed-pipelines`
+init container to the `ds-pipeline-<name>` Deployment that compiles the selected
+pipelines against the operator's `RELATED_IMAGE_ODH_AUTOML_IMAGE` and imports
+them into the KFP pipeline catalog on startup. Verify the init container logs:
+
+```bash
+kubectl -n data-science-project logs deploy/ds-pipeline-sample -c init-managed-pipelines
+```
+
+Expected output includes `Compiled autogluon-tabular-training-pipeline` and
+`Compiled autogluon-timeseries-training-pipeline`. For running these pipelines
+with Faster/Better Quality presets and evaluation metric overrides, see
+[Use Reusable Kubeflow Pipeline Components](./reusable-pipeline-components.mdx)
+and
+[Configure AutoML Experiment Presets and Evaluation Metrics](./automl-experiment-settings.mdx).
+
 ## 4. Use the pipeline stack (KFP v2 SDK)
 
 The DSPA's APIServer is reachable in-cluster at `http://ds-pipeline-<name>.<namespace>.svc:8888` — here `http://ds-pipeline-sample.data-science-project.svc:8888`. Compile and upload a pipeline with the `kfp` Python SDK (from a pod or a machine that can reach that Service):
