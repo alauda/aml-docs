@@ -64,13 +64,15 @@ In both pipelines, the data-loader step independently requests `2` vCPU and
 routes execution to the higher-resource training container.
 
 :::warning
-`preset="balanced"` requests **8 vCPU and 32 GiB memory** on a single training
-Pod. Schedule `balanced` runs only on clusters with worker nodes that provide
-**more than 32 GiB of allocatable memory** (typically 64 GiB or larger
-instances). On 32 GiB nodes where kubelet and system pods leave ~28 GiB
-allocatable, a managed `balanced` training Pod remains `Pending` with
-`Insufficient memory`. Use `preset="speed"` on 32 GiB nodes, or compile a custom
-pipeline with adjusted pod requests from the `pipelines-components` mirror.
+`preset="balanced"` requests **8 vCPU and 32 GiB memory** for the training
+container alone. Schedule managed `balanced` runs only on clusters with worker
+nodes that provide **more than 32 GiB of allocatable memory (at least 34 GiB
+allocatable — typically 64 GiB or larger instances — to leave headroom for
+system DaemonSets and the Argo sidecar) and more than 8 allocatable vCPU**. On
+32 GiB nodes where kubelet and system pods leave ~28 GiB allocatable, a managed
+`balanced` training Pod remains `Pending` with `Insufficient memory`. Use
+`preset="speed"` on 32 GiB nodes, or compile a custom pipeline with adjusted
+pod requests from the `pipelines-components` mirror.
 :::
 
 ## Evaluation metric override (`eval_metric`) \{#evaluation-metric-override\}
@@ -263,9 +265,13 @@ reached the training job and are preserved in experiment results:
    }
    ```
 
-   You can inspect this metadata in the KFP UI by selecting the
-   `autogluon-models-training` (or `autogluon-timeseries-models-training`) step
-   → **Input/Output** → `models_artifact` → **Properties / Custom Properties**
+   You can inspect this metadata in the KFP UI by opening the executed training
+   step in the run graph — **`autogluon-models-training-2`** (tabular) or
+   **`autogluon-timeseries-models-training-2`** (time-series) for
+   `preset="speed"`, or **`autogluon-models-training`** /
+   **`autogluon-timeseries-models-training`** for `preset="balanced"` (the
+   unselected preset branch appears skipped) — then navigating to
+   **Input/Output** → `models_artifact` → **Properties / Custom Properties**
    (backed by ML Metadata).
 
 4. **Persisted S3 artifacts (`component_status.json`, `model.json`, and
@@ -301,11 +307,14 @@ reached the training job and are preserved in experiment results:
 ## Troubleshooting
 
 - **Training Pod stays `Pending` with `preset="balanced"`:** Verify node
-  allocatable CPU and memory (`kubectl describe nodes`). A managed `balanced`
-  run requires at least `8` allocatable vCPU and `32 GiB` allocatable memory on
-  a single node. Switch to `preset="speed"` (`4` vCPU / `16 GiB`) or compile a
-  custom pipeline with lower pod requests from the `pipelines-components`
-  mirror.
+  allocatable and free CPU/memory (`kubectl describe nodes`). Because the
+  training container requests `8` vCPU and `32 GiB` memory and shares the node
+  with DaemonSets and the Argo sidecar, a managed `balanced` run requires a
+  single worker node with **more than `32 GiB` allocatable memory** (at least
+  `34 GiB` allocatable — typically 64 GiB+ nodes) and **more than `8`
+  allocatable vCPU**. On 32 GiB nodes, switch to `preset="speed"` (`4` vCPU /
+  `16 GiB`) or compile a custom pipeline with lower pod requests from the
+  `pipelines-components` mirror.
 - **`ValueError: eval_metric ... is not valid for task_type=...`:** Ensure the
   metric name matches the task type (`regression`, `binary`, or `multiclass`)
   in [Evaluation metric override](#evaluation-metric-override). For example,
