@@ -265,11 +265,18 @@ reached the training job and are preserved in experiment results:
    ```
 
 3. **`models_artifact` metadata (`model_config`):** Both AutoGluon training
-   components record the effective preset, normalized evaluation metric, and
-   AutoGluon time limit in `models_artifact.metadata["context"]["model_config"]`
-   (the tabular component stores the preset under `"preset"`, while the
-   time-series component stores it under `"presets"` alongside
-   `prediction_length`, `target`, `id_column`, and `timestamp_column`):
+   components record the effective preset, evaluation metric, and AutoGluon
+   time limit in `models_artifact.metadata["context"]["model_config"]`:
+   - The tabular component stores the preset under `"preset"` and records the
+     supplied `eval_metric` input verbatim (or the resolved task-type default
+     when empty — for example, passing the alias `"rmse"` records `"rmse"` in
+     `model_config` even though `model.json` uses `"root_mean_squared_error"`).
+   - The time-series component normalizes legacy uppercase aliases to
+     `snake_case` in `model_config["eval_metric"]` and stores the preset under
+     `"presets"` alongside `prediction_length`, `target`, `id_column`, and
+     `timestamp_column`.
+
+   For example, a tabular `speed` run records:
 
    ```json
    {
