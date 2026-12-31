@@ -1,0 +1,355 @@
+---
+weight: 45
+---
+
+# Configure AutoML Experiment Presets and Evaluation Metrics
+
+The managed AutoGluon tabular and time-series pipelines delivered by
+`pipelines-components` on the Data Science Pipelines Operator (DSPO) and
+`kfp-operator` support two advanced experiment settings:
+
+- **Preset support (`preset`)** — trade off training speed and cluster compute
+  cost (**Faster** / `speed`) against model exploration depth and quality
+  (**Better Quality** / `balanced`).
+- **Evaluation metric override (`eval_metric`)** — override the default
+  task-type ranking metric so AutoGluon optimizes model selection, ensembling,
+  and leaderboard ranking for the metric your workload cares about.
+
+Both settings are validated at training start, propagated into AutoGluon and
+Kubernetes pod scheduling, and persisted in the resulting KFP run parameters,
+`models_artifact` metadata, and HTML leaderboard for end-to-end traceability.
+
+## Prerequisites
+
+- A ready `DataSciencePipelinesApplication` (DSPA) with
+  `spec.apiServer.managedPipelines` configured to preload
+  `autogluon-tabular-training-pipeline` and
+  `autogluon-timeseries-training-pipeline` — see
+  [Enable managed AutoML pipelines](./create_dspa.mdx#enable-managed-automl-pipelines)
+  (or `kfp-operator` with managed pipelines enabled).
+- An input-storage Kubernetes Secret (`pipeline-input-s3`) and uploaded training
+  dataset in S3-compatible object storage — see
+  [Use Reusable Kubeflow Pipeline Components](./reusable-pipeline-components.mdx).
+- A default `ReadWriteOnce` StorageClass with at least `12 GiB` available for
+  each run's workspace PVC.
+
+## Experiment presets: Faster vs Better Quality \{#experiment-presets\}
+
+Pass `preset` as `"speed"` (**Faster**, default) or `"balanced"` (**Better
+Quality**). Any other value is rejected at component startup with a
+`ValueError`.
+
+### Tabular pipeline (`autogluon-tabular-training-pipeline`)
+
+| Setting | Faster (`preset="speed"`, default) | Better Quality (`preset="balanced"`) |
+|---|---|---|
+| AutoGluon `TabularPredictor` preset | `good_quality` | `high_quality` |
+| Training `time_limit` | 45 minutes (`2700` s) | 90 minutes (`5400` s) |
+| Training Pod CPU request / limit | `4` vCPU / `32` vCPU | `8` vCPU / `32` vCPU |
+| Training Pod memory request / limit | `16 GiB` / `64 GiB` | `32 GiB` / `64 GiB` |
+| Expected runtime | Baseline | May run more than 2x longer (AutoGluon `high_quality` explores a large hyperparameter portfolio and can use most of its 90-minute `time_limit` even on small datasets) |
+
+### Time-series pipeline (`autogluon-timeseries-training-pipeline`)
+
+| Setting | Faster (`preset="speed"`, default) | Better Quality (`preset="balanced"`) |
+|---|---|---|
+| AutoGluon `TimeSeriesPredictor` preset | `fast_training` | `medium_quality` |
+| Training `time_limit` | 10 minutes (`600` s) | 60 minutes (`3600` s) |
+| Training Pod CPU request / limit | `4` vCPU / `32` vCPU | `8` vCPU / `32` vCPU |
+| Training Pod memory request / limit | `16 GiB` / `64 GiB` | `32 GiB` / `64 GiB` |
+| Expected runtime | Baseline | May run more than 2x longer (`medium_quality` adds deeper statistical and tabular/deep-learning forecasters up to its 60-minute `time_limit`) |
+
+In both pipelines, the data-loader step independently requests `2` vCPU and
+`8 GiB` memory (`32` vCPU / `64 GiB` limit), and `dsl.If(preset == "balanced")`
+routes execution to the higher-resource training container.
+
+:::warning
+`preset="balanced"` requests **8 vCPU and 32 GiB memory** for the training
+container alone. Schedule managed `balanced` runs only on clusters with worker
+nodes that provide **more than 32 GiB of allocatable memory (at least 34 GiB
+allocatable — typically 64 GiB or larger instances — to leave headroom for
+system DaemonSets and the Argo sidecar) and more than 8 allocatable vCPU**. On
+32 GiB nodes where kubelet and system pods leave ~28 GiB allocatable, a managed
+`balanced` training Pod remains `Pending` with `Insufficient memory`. Use
+`preset="speed"` on 32 GiB nodes, or compile a custom pipeline with adjusted
+pod requests from the `pipelines-components` mirror.
+:::
+
+## Evaluation metric override (`eval_metric`) \{#evaluation-metric-override\}
+
+Use `eval_metric` to override the metric that AutoGluon uses during model
+selection, ensembling, and leaderboard ranking. Unsupported metrics fail fast
+with a `ValueError` listing the allowed choices for the selected task type.
+
+### Tabular tasks (`autogluon-tabular-training-pipeline`)
+
+Leave `eval_metric` empty (`""`) to use the task-type default, or pass any
+metric supported by AutoGluon for that `task_type`:
+
+| `task_type` | Default when `eval_metric=""` | Canonical `eval_metric` values (recommended) | Accepted aliases |
+|---|---|---|---|
+| `regression` | `r2` | `r2`, `root_mean_squared_error`, `mean_squared_error`, `mean_absolute_error`, `median_absolute_error`, `mean_absolute_percentage_error`, `symmetric_mean_absolute_percentage_error`, `pearsonr`, `spearmanr` | `rmse`, `mse`, `mae`, `mape`, `smape` |
+| `binary` | `accuracy` | `accuracy`, `balanced_accuracy`, `f1`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc`, `average_precision`, `log_loss`, `mcc`, `pac`, `quadratic_kappa` | `acc`, `nll`, `pac_score` |
+| `multiclass` | `accuracy` | `accuracy`, `balanced_accuracy`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc_ovo`, `roc_auc_ovo_weighted`, `roc_auc_ovr`, `roc_auc_ovr_micro`, `roc_auc_ovr_weighted`, `log_loss`, `mcc`, `pac`, `quadratic_kappa` | `acc`, `nll`, `pac_score`, `roc_auc_ovo_macro`, `roc_auc_ovr_macro` |
+
+:::note
+**Prefer canonical tabular metric names over aliases.** While short aliases
+(such as `rmse`, `mae`, `acc`, or `nll`) are accepted by `TabularPredictor`,
+the tabular training component stores the raw input string in
+`model_config["eval_metric"]` while AutoGluon's `evaluate_predictions()` writes
+the canonical key (for example, `root_mean_squared_error`) into `model.json`
+and leaderboard rows. When an alias is used, the leaderboard step logs a
+warning (`eval_metric '...' not found in row keys ...; preserving refit order`)
+and skips re-sorting by that column.
+:::
+
+### Time-series forecasting (`autogluon-timeseries-training-pipeline`)
+
+The time-series pipeline defaults to `mean_absolute_scaled_error`. Pass a
+canonical `snake_case` metric name or its legacy uppercase acronym (which the
+training component automatically normalizes to `snake_case`):
+
+| Canonical `snake_case` `eval_metric` | Accepted uppercase alias | Description |
+|---|---|---|
+| `mean_absolute_scaled_error` (default) | `MASE` | Mean Absolute Scaled Error |
+| `root_mean_squared_error` | `RMSE` | Root Mean Squared Error |
+| `mean_squared_error` | `MSE` | Mean Squared Error |
+| `mean_absolute_error` | `MAE` | Mean Absolute Error |
+| `root_mean_squared_logarithmic_error` | `RMSLE` | Root Mean Squared Logarithmic Error |
+| `mean_absolute_percentage_error` | `MAPE` | Mean Absolute Percentage Error |
+| `symmetric_mean_absolute_percentage_error` | `SMAPE` | Symmetric Mean Absolute Percentage Error |
+| `root_mean_squared_scaled_error` | `RMSSE` | Root Mean Squared Scaled Error |
+| `weighted_absolute_percentage_error` | `WAPE` | Weighted Absolute Percentage Error |
+| `weighted_quantile_loss` | `WQL` | Weighted Quantile Loss |
+| `scaled_quantile_loss` | `SQL` | Scaled Quantile Loss |
+
+:::note
+- **AutoGluon runtime version differences:** The 11 metrics above are supported
+  across both AutoGluon 1.5 and 1.6 runtimes. Newer runtimes built on
+  AutoGluon 1.6+ (such as `odh-automl:v1.11.0.post.13`) additionally accept
+  `mean_quantile_loss` (`MQL`), `mean_absolute_error_with_bias` (`MAEB`), and
+  `weighted_absolute_percentage_error_with_bias` (`WAPEB`); runtimes pinned to
+  AutoGluon 1.5 reject those three at startup.
+- **Case sensitivity for time-series aliases:** Only canonical `snake_case` names
+  and the **uppercase** acronyms above are accepted for time-series runs (for
+  example, `root_mean_squared_error` or `RMSE` succeed, whereas lowercase `rmse`
+  is rejected).
+- **Higher-is-better sign convention:** AutoGluon reports error and loss metrics
+  (such as `root_mean_squared_error`, `log_loss`, and
+  `mean_absolute_scaled_error`) as negated values during evaluation so that
+  descending sort on the leaderboard always ranks the best-performing model at
+  rank `1`.
+:::
+
+## Run an experiment with custom preset and metric \{#run-an-experiment\}
+
+### Method A — using the Kubeflow Pipelines UI
+
+1. Open **Kubeflow Pipelines** → **Pipelines** and select
+   `autogluon-tabular-training-pipeline` or
+   `autogluon-timeseries-training-pipeline`.
+2. Select its latest version and click **Create run**.
+3. Fill in the dataset and storage inputs (`train_data_secret_name`,
+   `train_data_bucket_name`, `train_data_file_key`, and task columns).
+4. Set the advanced experiment parameters:
+   - `preset`: `speed` (Faster) or `balanced` (Better Quality).
+   - `eval_metric`: leave empty for the tabular default, or enter any supported
+     metric from the tables above (for example, `root_mean_squared_error`, `f1`,
+     or `weighted_quantile_loss`).
+5. Click **Start**.
+
+### Method B — using the KFP v2 Python SDK
+
+Submit runs programmatically against the DSPA API server
+(`http://ds-pipeline-<name>.<namespace>.svc:8888`):
+
+```python
+import kfp
+
+client = kfp.Client(
+    host="http://ds-pipeline-sample.data-science-project.svc:8888",
+    namespace="data-science-project",
+)
+
+# Look up the preloaded managed pipeline and its latest version
+pipeline_id = client.get_pipeline_id("autogluon-tabular-training-pipeline")
+versions = client.list_pipeline_versions(
+    pipeline_id=pipeline_id, page_size=1, sort_by="created_at desc"
+).pipeline_versions
+version_id = versions[0].pipeline_version_id
+
+experiment = client.create_experiment(
+    name="automl-advanced-settings",
+    namespace="data-science-project",
+)
+
+# Example 1: Tabular regression — Faster preset + RMSE override
+reg_run = client.run_pipeline(
+    experiment_id=experiment.experiment_id,
+    job_name="tabular-faster-rmse",
+    pipeline_id=pipeline_id,
+    version_id=version_id,
+    params={
+        "train_data_secret_name": "pipeline-input-s3",
+        "train_data_bucket_name": "training-data",
+        "train_data_file_key": "tabular/housing.csv",
+        "label_column": "price",
+        "task_type": "regression",
+        "top_n": 3,
+        "preset": "speed",
+        "eval_metric": "root_mean_squared_error",
+    },
+)
+
+# Example 2: Binary classification — Better Quality preset + F1 override
+# (requires a node with >= 34 GiB allocatable memory and > 8 allocatable vCPU)
+cls_run = client.run_pipeline(
+    experiment_id=experiment.experiment_id,
+    job_name="tabular-better-quality-f1",
+    pipeline_id=pipeline_id,
+    version_id=version_id,
+    params={
+        "train_data_secret_name": "pipeline-input-s3",
+        "train_data_bucket_name": "training-data",
+        "train_data_file_key": "tabular/churn.csv",
+        "label_column": "churned",
+        "task_type": "binary",
+        "top_n": 3,
+        "preset": "balanced",
+        "eval_metric": "f1",
+    },
+)
+
+# Example 3: Time-series forecasting — Faster preset + RMSE override
+ts_id = client.get_pipeline_id("autogluon-timeseries-training-pipeline")
+ts_ver = client.list_pipeline_versions(
+    pipeline_id=ts_id, page_size=1, sort_by="created_at desc"
+).pipeline_versions[0].pipeline_version_id
+
+ts_run = client.run_pipeline(
+    experiment_id=experiment.experiment_id,
+    job_name="timeseries-faster-rmse",
+    pipeline_id=ts_id,
+    version_id=ts_ver,
+    params={
+        "train_data_secret_name": "pipeline-input-s3",
+        "train_data_bucket_name": "training-data",
+        "train_data_file_key": "timeseries/sales.csv",
+        "target": "sales",
+        "id_column": "product_id",
+        "timestamp_column": "date",
+        "prediction_length": 7,
+        "top_n": 3,
+        "preset": "speed",
+        "eval_metric": "root_mean_squared_error",
+    },
+)
+```
+
+## Verify delivery and result traceability \{#verify-traceability\}
+
+After a run starts or finishes, confirm that your preset and metric override
+reached the training job and are preserved in experiment results:
+
+1. **KFP Run parameters:** Open **Run Details → Input/Output** (or inspect
+   `runtime_config.parameters` via `/apis/v2beta1/runs/<run-id>`) to confirm
+   `preset` and `eval_metric`.
+2. **Training Pod compute tier:** Inspect the scheduled AutoGluon training pod
+   to verify the Kubernetes resource requests match the preset (`4` CPU /
+   `16Gi` for `speed`, `8` CPU / `32Gi` for `balanced`):
+
+   ```bash
+   kubectl -n data-science-project get pods \
+     -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,CPU_REQ:.spec.containers[?(@.name=="main")].resources.requests.cpu,MEM_REQ:.spec.containers[?(@.name=="main")].resources.requests.memory' \
+     | grep autogluon
+   ```
+
+3. **`models_artifact` metadata (`model_config`):** Both AutoGluon training
+   components record the effective preset, evaluation metric, and AutoGluon
+   time limit in `models_artifact.metadata["context"]["model_config"]`:
+   - The tabular component stores the preset under `"preset"` and records the
+     supplied `eval_metric` input verbatim (or the resolved task-type default
+     when empty — for example, passing the alias `"rmse"` records `"rmse"` in
+     `model_config` even though `model.json` uses `"root_mean_squared_error"`).
+   - The time-series component normalizes legacy uppercase aliases to
+     `snake_case` in `model_config["eval_metric"]` and stores the preset under
+     `"presets"` alongside `prediction_length`, `target`, `id_column`, and
+     `timestamp_column`.
+
+   For example, a tabular `speed` run records:
+
+   ```json
+   {
+     "preset": "speed",
+     "eval_metric": "root_mean_squared_error",
+     "time_limit": 2700
+   }
+   ```
+
+   You can inspect this metadata in the KFP UI by opening the executed training
+   step in the run graph — **`autogluon-models-training-2`** (tabular) or
+   **`autogluon-timeseries-models-training-2`** (time-series) for
+   `preset="speed"`, or **`autogluon-models-training`** /
+   **`autogluon-timeseries-models-training`** for `preset="balanced"` (the
+   unselected preset branch appears skipped) — then navigating to
+   **Input/Output** → `models_artifact` → **Properties / Custom Properties**
+   (backed by ML Metadata).
+
+4. **Persisted S3 artifacts (`component_status.json`, `model.json`, and
+   `html_artifact`):** Every run writes structured, auditable artifacts under
+   `s3://<artifact-bucket>/<pipeline-name>/<run-id>/<training-step>/<execution-uuid>/`:
+   - `component_status/component_status.json` — records the resolved
+     `eval_metric` under the `refit_and_evaluate` stage and `best_model` under
+     `build_leaderboard`.
+   - `models_artifact/<model-name>/model.json` — records per-model test scores
+     using AutoGluon's canonical metric names (for example,
+     `root_mean_squared_error` even if the alias `rmse` was supplied),
+     alongside predictor and notebook locations.
+   - `executor-logs-0` — contains the full AutoGluon training log showing the
+     effective preset (`Presets specified: ['good_quality']` or
+     `Presets specified: ['high_quality']` for tabular runs;
+     `Setting presets to: fast_training` or
+     `Setting presets to: medium_quality` for time-series runs), `time_limit`,
+     and `eval_metric`.
+   - `html_artifact` (`automl_leaderboard`) — open in the KFP UI
+     **Visualization** tab to view the ranked leaderboard for the refitted
+     `top_n` models sorted by the effective `eval_metric` (use canonical
+     tabular metric names so leaderboard sorting matches the column key).
+
+   You can verify run inputs programmatically via the KFP v2beta1 Runs API:
+
+   ```python
+   import json, urllib.request
+
+   base = "http://ds-pipeline-sample.data-science-project.svc:8888"
+   with urllib.request.urlopen(f"{base}/apis/v2beta1/runs/{reg_run.run_id}") as resp:
+       run_detail = json.load(resp)
+
+   print("state:", run_detail["state"])
+   print("parameters:", run_detail["runtime_config"]["parameters"])
+   ```
+
+## Troubleshooting
+
+- **Training Pod stays `Pending` with `preset="balanced"`:** Verify node
+  allocatable and free CPU/memory (`kubectl describe nodes`). Because the
+  training container requests `8` vCPU and `32 GiB` memory and shares the node
+  with DaemonSets and the Argo sidecar, a managed `balanced` run requires a
+  single worker node with **more than `32 GiB` allocatable memory** (at least
+  `34 GiB` allocatable — typically 64 GiB+ nodes) and **more than `8`
+  allocatable vCPU**. On 32 GiB nodes, switch to `preset="speed"` (`4` vCPU /
+  `16 GiB`) or compile a custom pipeline with lower pod requests from the
+  `pipelines-components` mirror.
+- **`ValueError: eval_metric ... is not valid for task_type=...`:** Ensure the
+  metric name matches the task type (`regression`, `binary`, or `multiclass`)
+  in [Evaluation metric override](#evaluation-metric-override). For example,
+  `f1` is only valid for `binary` classification (use `f1_macro`, `f1_micro`, or
+  `f1_weighted` for `multiclass`).
+- **`ValueError: eval_metric must be one of [...]` in time-series runs:** Use
+  the canonical `snake_case` metric name (for example,
+  `root_mean_squared_error`) or its uppercase acronym (`RMSE`), not a lowercase
+  acronym (`rmse`).
+- **Managed pipelines do not appear in the KFP catalog:** Confirm
+  `spec.apiServer.managedPipelines.pipelines` is set on the DSPA and inspect
+  `kubectl logs deploy/ds-pipeline-<name> -c init-managed-pipelines` — see
+  [Enable managed AutoML pipelines](./create_dspa.mdx#enable-managed-automl-pipelines).

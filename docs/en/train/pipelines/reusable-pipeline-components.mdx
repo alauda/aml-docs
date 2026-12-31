@@ -4,10 +4,12 @@ weight: 40
 
 # Use Reusable Kubeflow Pipeline Components
 
-The next Alauda AI Platform release packages reusable components from the mirrored
-`pipelines-components` project for Kubeflow Pipelines 2.16.1. This KFP version will be delivered by
-Alauda `kfp-operator` v26.3.1 and DSPO v2.15.2. Either installation preloads
-two beta AutoGluon pipelines:
+The Alauda AI Platform packages reusable components from the mirrored
+`pipelines-components` project for Kubeflow Pipelines 2.16.1, delivered by
+Alauda `kfp-operator` and the Data Science Pipelines Operator (DSPO). When
+managed pipelines are enabled (see
+[Enable managed AutoML pipelines](./create_dspa.mdx#enable-managed-automl-pipelines)
+for DSPO), the installation preloads two AutoGluon pipelines:
 
 | Pipeline | Use it for | Input data |
 |---|---|---|
@@ -91,8 +93,8 @@ labels, and other unusable values are removed.
 | `task_type` | `regression` | `regression`, `binary`, or `multiclass` |
 | `top_n` | `3` | Number of models to retain, from 1 through 10 |
 | `positive_class` | empty | Optional positive label for binary classification |
-| `eval_metric` | empty | Empty selects `r2` for regression and `accuracy` for classification |
-| `preset` | `speed` | `speed` or the larger `balanced` resource tier |
+| `eval_metric` | empty | Empty selects `r2` for regression and `accuracy` for classification; see [Evaluation metric override](./automl-experiment-settings.mdx#evaluation-metric-override) for supported metrics |
+| `preset` | `speed` | `speed` (Faster: `good_quality`, 45m, 4 CPU / 16 GiB) or `balanced` (Better Quality: `high_quality`, 90m, 8 CPU / 32 GiB); see [Experiment presets](./automl-experiment-settings.mdx#experiment-presets) |
 
 4. Start the run and follow the data-loader and model-training tasks in the run graph.
 
@@ -115,8 +117,13 @@ inputs described above. Its time-series-specific inputs are:
 | `known_covariates_names` | `["is_holiday", "promo"]` | Optional columns known for the forecast horizon |
 | `prediction_length` | `14` | Number of time steps to forecast |
 | `top_n` | `3` | Number of models to retain |
-| `eval_metric` | `mean_absolute_scaled_error` | AutoGluon time-series ranking metric |
-| `preset` | `speed` | `speed` or `balanced` |
+| `eval_metric` | `mean_absolute_scaled_error` | AutoGluon time-series ranking metric (`snake_case` or uppercase alias such as `RMSE`, `WQL`); see [Evaluation metric override](./automl-experiment-settings.mdx#evaluation-metric-override) |
+| `preset` | `speed` | `speed` (Faster: `fast_training`, 10m, 4 CPU / 16 GiB) or `balanced` (Better Quality: `medium_quality`, 60m, 8 CPU / 32 GiB); see [Experiment presets](./automl-experiment-settings.mdx#experiment-presets) |
+
+For full details on preset compute tiers, supported metrics per task type,
+KFP SDK submission examples, and verifying configuration traceability in
+experiment artifacts, see
+[Configure AutoML Experiment Presets and Evaluation Metrics](./automl-experiment-settings.mdx).
 
 The loader deduplicates ID/timestamp pairs and performs a temporal split for
 each series. It writes the working train splits to the workspace PVC and the
