@@ -86,11 +86,22 @@ with a `ValueError` listing the allowed choices for the selected task type.
 Leave `eval_metric` empty (`""`) to use the task-type default, or pass any
 metric supported by AutoGluon for that `task_type`:
 
-| `task_type` | Default when `eval_metric=""` | Supported `eval_metric` values |
-|---|---|---|
-| `regression` | `r2` | `r2`, `root_mean_squared_error` (`rmse`), `mean_squared_error` (`mse`), `mean_absolute_error` (`mae`), `median_absolute_error`, `mean_absolute_percentage_error` (`mape`), `symmetric_mean_absolute_percentage_error` (`smape`), `pearsonr`, `spearmanr` |
-| `binary` | `accuracy` | `accuracy` (`acc`), `balanced_accuracy`, `f1`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc`, `average_precision`, `log_loss`, `mcc`, `nll`, `pac` (`pac_score`), `quadratic_kappa` |
-| `multiclass` | `accuracy` | `accuracy` (`acc`), `balanced_accuracy`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc_ovo`, `roc_auc_ovo_macro`, `roc_auc_ovo_weighted`, `roc_auc_ovr`, `roc_auc_ovr_macro`, `roc_auc_ovr_micro`, `roc_auc_ovr_weighted`, `log_loss`, `mcc`, `nll`, `pac` (`pac_score`), `quadratic_kappa` |
+| `task_type` | Default when `eval_metric=""` | Canonical `eval_metric` values (recommended) | Accepted aliases |
+|---|---|---|---|
+| `regression` | `r2` | `r2`, `root_mean_squared_error`, `mean_squared_error`, `mean_absolute_error`, `median_absolute_error`, `mean_absolute_percentage_error`, `symmetric_mean_absolute_percentage_error`, `pearsonr`, `spearmanr` | `rmse`, `mse`, `mae`, `mape`, `smape` |
+| `binary` | `accuracy` | `accuracy`, `balanced_accuracy`, `f1`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc`, `average_precision`, `log_loss`, `mcc`, `pac`, `quadratic_kappa` | `acc`, `nll`, `pac_score` |
+| `multiclass` | `accuracy` | `accuracy`, `balanced_accuracy`, `f1_macro`, `f1_micro`, `f1_weighted`, `precision_macro`, `precision_micro`, `precision_weighted`, `recall_macro`, `recall_micro`, `recall_weighted`, `roc_auc_ovo`, `roc_auc_ovo_weighted`, `roc_auc_ovr`, `roc_auc_ovr_micro`, `roc_auc_ovr_weighted`, `log_loss`, `mcc`, `pac`, `quadratic_kappa` | `acc`, `nll`, `pac_score`, `roc_auc_ovo_macro`, `roc_auc_ovr_macro` |
+
+:::note
+**Prefer canonical tabular metric names over aliases.** While short aliases
+(such as `rmse`, `mae`, `acc`, or `nll`) are accepted by `TabularPredictor`,
+the tabular training component stores the raw input string in
+`model_config["eval_metric"]` while AutoGluon's `evaluate_predictions()` writes
+the canonical key (for example, `root_mean_squared_error`) into `model.json`
+and leaderboard rows. When an alias is used, the leaderboard step logs a
+warning (`eval_metric '...' not found in row keys ...; preserving refit order`)
+and skips re-sorting by that column.
+:::
 
 ### Time-series forecasting (`autogluon-timeseries-training-pipeline`)
 
@@ -111,11 +122,14 @@ training component automatically normalizes to `snake_case`):
 | `weighted_absolute_percentage_error` | `WAPE` | Weighted Absolute Percentage Error |
 | `weighted_quantile_loss` | `WQL` | Weighted Quantile Loss |
 | `scaled_quantile_loss` | `SQL` | Scaled Quantile Loss |
-| `mean_quantile_loss` | `MQL` | Mean Quantile Loss |
-| `mean_absolute_error_with_bias` | `MAEB` | Mean Absolute Error with Bias |
-| `weighted_absolute_percentage_error_with_bias` | `WAPEB` | Weighted Absolute Percentage Error with Bias |
 
 :::note
+- **AutoGluon runtime version differences:** The 11 metrics above are supported
+  across both AutoGluon 1.5 and 1.6 runtimes. Newer runtimes built on
+  AutoGluon 1.6+ (such as `odh-automl:v1.11.0.post.13`) additionally accept
+  `mean_quantile_loss` (`MQL`), `mean_absolute_error_with_bias` (`MAEB`), and
+  `weighted_absolute_percentage_error_with_bias` (`WAPEB`); runtimes pinned to
+  AutoGluon 1.5 reject those three at startup.
 - **Case sensitivity for time-series aliases:** Only canonical `snake_case` names
   and the **uppercase** acronyms above are accepted for time-series runs (for
   example, `root_mean_squared_error` or `RMSE` succeed, whereas lowercase `rmse`
@@ -188,7 +202,7 @@ reg_run = client.run_pipeline(
 )
 
 # Example 2: Binary classification — Better Quality preset + F1 override
-# (requires a node with > 32 GiB allocatable memory and >= 8 vCPU)
+# (requires a node with >= 34 GiB allocatable memory and > 8 allocatable vCPU)
 cls_run = client.run_pipeline(
     experiment_id=experiment.experiment_id,
     job_name="tabular-better-quality-f1",
@@ -280,16 +294,20 @@ reached the training job and are preserved in experiment results:
    - `component_status/component_status.json` — records the resolved
      `eval_metric` under the `refit_and_evaluate` stage and `best_model` under
      `build_leaderboard`.
-   - `models_artifact/<model-name>/model.json` — records per-model test scores,
-     including the overridden `eval_metric`, alongside predictor and notebook
-     locations.
+   - `models_artifact/<model-name>/model.json` — records per-model test scores
+     using AutoGluon's canonical metric names (for example,
+     `root_mean_squared_error` even if the alias `rmse` was supplied),
+     alongside predictor and notebook locations.
    - `executor-logs-0` — contains the full AutoGluon training log showing the
-     effective preset (`Presets specified: ['good_quality']`,
-     `['high_quality']`, `['fast_training']`, or `['medium_quality']`),
-     `time_limit`, and `eval_metric`.
+     effective preset (`Presets specified: ['good_quality']` or
+     `Presets specified: ['high_quality']` for tabular runs;
+     `Setting presets to: fast_training` or
+     `Setting presets to: medium_quality` for time-series runs), `time_limit`,
+     and `eval_metric`.
    - `html_artifact` (`automl_leaderboard`) — open in the KFP UI
      **Visualization** tab to view the ranked leaderboard for the refitted
-     `top_n` models sorted by the effective `eval_metric`.
+     `top_n` models sorted by the effective `eval_metric` (use canonical
+     tabular metric names so leaderboard sorting matches the column key).
 
    You can verify run inputs programmatically via the KFP v2beta1 Runs API:
 
