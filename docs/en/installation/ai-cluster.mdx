@@ -580,7 +580,9 @@ with the target language code and providing the translated
 
 - **Model OCI Registry Address**: Registry address hosting model OCI artifacts for Model Catalog. This field has no default value and must be configured for your environment.
 
-  For the built-in catalog, enter the host and optional port, for example `registry.example.com:443`. The catalog entry supplies the project, repository, and tag. Use an HTTPS registry that the inference nodes trust. For private projects, [configure namespace pull access](../deploy/inference_service/guides/private_registry_modelcar.mdx) before deployment. Public projects can allow anonymous pulls.
+  For the built-in catalog, enter the host and optional port, for example `registry.example.com:443`. The catalog entry supplies the project, repository, and tag. Use an HTTPS registry that the inference nodes trust. For private projects, [configure pull access for all or selected AML workspaces](../deploy/inference_service/guides/private_registry_modelcar.mdx) before deployment. Public projects can allow anonymous pulls.
+
+  To share one read-only account with every current and future AML workspace, set `spec.components.registryCatalog.modelOciRegistrySecretRef.name` in the YAML editor. Create the Secret in the `aml-controller` installation namespace first. Omit this reference for anonymous pulls or workspace-specific access.
 
   For anonymous access only, an HTTP registry can serve as a fallback when HTTPS is unavailable. Do not send registry credentials over HTTP. Configure the container runtime on every node in the inference cluster before deploying models. For containerd, add an insecure registry mirror for the registry address, for example by creating `/etc/containerd/certs.d/<registry-host:port>/hosts.toml`:
 
@@ -651,7 +653,7 @@ Copy the images with `skopeo`. `--all` copies the whole multi-architecture index
    skopeo login --username "$HARBOR_USER" "$REG"
    ```
 
-   For private projects, use a separate read-only account to [grant pull access to the inference namespace](../deploy/inference_service/guides/private_registry_modelcar.mdx). The import login stays on this machine.
+   For private projects, use a separate read-only account to [grant pull access to the inference workspaces](../deploy/inference_service/guides/private_registry_modelcar.mdx). The import login stays on this machine.
 
 ### Method 1: copy directly from Docker Hub
 

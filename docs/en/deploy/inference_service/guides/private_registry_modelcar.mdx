@@ -8,9 +8,9 @@ i18n:
 
 # Deploy Catalog Models from a Private Registry
 
-You can keep the ModelCar project in Harbor private and deploy the model from **Model Catalog**. A cluster administrator grants pull access to the namespace where the inference service will run. Users can then deploy from the model details page without entering registry credentials.
+You can keep the ModelCar project in Harbor private and deploy the model from **Model Catalog**. A cluster administrator can grant pull access to all AML workspaces on the inference cluster or to selected workspaces. Users can then deploy from the model details page without entering registry credentials.
 
-The catalog supplies the model address through a **URI** connection. The inference Pod gets pull credentials from its Kubernetes ServiceAccount. The upload login stays on the import machine. Importing a namespace into Alauda AI Platform does not automatically grant access to a private model registry.
+The catalog supplies the model address through a **URI** connection. The inference Pod gets pull credentials from its Kubernetes ServiceAccount. The upload login stays on the import machine.
 
 ## Check the model address and runtime
 
@@ -28,60 +28,94 @@ The catalog supplies the model address through a **URI** connection. The inferen
 Kubernetes copies the ServiceAccount's pull secrets into a new Pod only when the Pod's `imagePullSecrets` list is empty or omitted. If the runtime template sets only `global-registry-auth`, the Pod will miss the private model credentials even after you configure the namespace.
 :::
 
-## Grant the namespace pull access
+## Grant pull access
 
-Perform these steps as an administrator on **the cluster that runs the inference Pods**. Repeat them for each authorized namespace. The examples use the inference namespace `team-a` and an administrator-managed namespace named `kubeflow` for the source Secret. Substitute the names used in your environment.
+Perform these steps as an administrator on **the cluster that runs the inference Pods**. Choose the authorization scope before you share any credentials.
 
-### 1. Check the target namespace
+- **All AML workspaces** use the same read-only account by default. This includes existing workspaces and any namespace you import later, even if its `AmlNamespace.spec` is empty. Namespaces outside AML receive no credentials.
+- **Selected workspaces** use explicit references in each authorized `AmlNamespace`. Omit the cluster reference if any workspace must be excluded. A workspace override changes the account for an endpoint and cannot deny access to the cluster default.
 
-[Import the namespace](../../../administer/multi_tenant/namespace-manage.mdx) into Alauda AI Platform if necessary. Confirm that the cluster has a matching `AmlNamespace` resource and supports `fromRegistry`.
+### 1. Check the cluster and workspace
+
+[Import the namespace](../../../administer/multi_tenant/namespace-manage.mdx) if necessary. The example uses `team-a` as the inference namespace. Identify the namespace of the running `aml-controller` Deployment. The default installation uses `kubeflow`.
 
 ```bash
 kubectl config current-context
 ns=team-a
 kubectl get amlnamespace "$ns"
-kubectl explain amlnamespace.spec.config.fromRegistry
+kubectl get deployment -A --field-selector metadata.name=aml-controller
+kubectl explain amlcluster.spec.components.registryCatalog.modelOciRegistrySecretRef
 kubectl -n "$ns" get serviceaccount default \
   -o jsonpath='{.imagePullSecrets[*].name}{"\n"}'
 ```
 
-Record the existing pull secrets. For example, the platform may already provide `global-registry-auth` for the runtime image. In this case, add only the private model registry in step 3.
+Cluster-wide access requires both the updated `AmlCluster` CRD and a matching controller and chart. If the field is unavailable, use the selected workspace option in step 3. Record existing pull secrets such as `global-registry-auth` for the runtime image.
 
-### 2. Create a read-only registry Secret
+### 2. Create the shared read-only source Secret once
 
-Grant a registry account pull access only to the model project, such as `mlops`. Workloads using the namespace's `default` ServiceAccount can use this access. Restrict who can read Secrets, edit `AmlNamespace` resources, or create workloads in the namespace.
+Grant a registry account pull access only to the model project, such as `mlops`. Workloads using the namespace's `default` ServiceAccount can use this access. Restrict who can read Secrets, edit `AmlCluster` or `AmlNamespace` resources, or create workloads in authorized namespaces.
 
-Create a `kubernetes.io/basic-auth` Secret in a namespace that the AML controller can read. If you already have a suitable Secret with `username` and `password` keys, reuse it. The example reads each value from a protected file with no trailing newline.
+Create a `kubernetes.io/basic-auth` Secret in the controller installation namespace. For a custom installation, replace `kubeflow` with the namespace identified in step 1. If you already have a suitable Secret with `username` and `password` keys, reuse it. To create the Secret in Alauda Container Platform, select the inference cluster and the `kubeflow` namespace.
+
+1. Open **Configuration > Secrets** and select **Create Secret**.
+2. In **Form**, enter `modelcar-pull` as the name and select **Username/Password**.
+3. Enter the read-only registry credentials and select **Create**.
+
+Alternatively, use the following command. It reads each value from a protected file with no trailing newline.
 
 ```bash
-kubectl -n kubeflow create secret generic model-pull-readonly \
+kubectl -n kubeflow create secret generic modelcar-pull \
   --type=kubernetes.io/basic-auth \
   --from-file=username=/run/secrets/registry/username \
   --from-file=password=/run/secrets/registry/password
 ```
 
-### 3. Add the registry to the existing AmlNamespace
+### 3. Set the scope
 
-Edit the cluster-scoped resource named after the inference namespace.
+#### All AML workspaces
+
+In **Administrator > Clusters > Resources**, open `AmlCluster` named `default` on the inference cluster and select **Update**. Alternatively, run `kubectl edit amlcluster default`. Merge the following settings into the existing YAML and preserve the other fields.
+
+```yaml
+spec:
+  components:
+    registryCatalog:
+      managementState: Managed
+      modelOciRegistryAddress: "registry.example.com:443"
+      modelOciRegistrySecretRef:
+        name: modelcar-pull
+```
+
+Save the changes and continue to step 4. The address must match the host and port in the model URI. Omit the scheme and project path. The controller looks up the Secret only in its installation namespace. The reference accepts only `name`. No edits to individual workspaces are required.
+
+#### Selected workspaces or an override
+
+Repeat the following steps for each authorized workspace or each workspace that needs a different account for the same endpoint.
+
+In **Administrator**, open **Clusters > Resources** for the inference cluster. Search for `AmlNamespace`, expand **Correlated with Cluster**, and select **AmlNamespace**. In the actions menu for the inference namespace (`team-a`), select **Update** to open the YAML editor.
+
+Alternatively, open the same resource with the following command.
 
 ```bash
 kubectl edit amlnamespace "$ns"
 ```
 
-Merge the following entry into `spec.config.fromRegistry`. Preserve other registry entries and settings.
+Merge the following entry into `spec.config.fromRegistry`. If the endpoint already exists, check which workloads use it before changing its Secret reference. Preserve other registry entries and settings.
 
 ```yaml
 spec:
   config:
     fromRegistry:
       - endpoint: https://registry.example.com:443
-        secretName: model-pull-readonly
+        secretName: modelcar-pull
         secretNamespace: kubeflow
 ```
 
 - Use an HTTPS endpoint with the exact host and port from the OCI URI. Leave out the project, repository, and tag.
 - Set `secretNamespace` to the namespace containing the source Secret from step 2.
-- Check for duplicate host and port pairs in `fromRegistry` and `buildRegistry`. The controller stores one credential per host and port, so a later entry can overwrite the earlier one.
+- For each host and port, the last matching `fromRegistry` entry overrides the cluster default. A matching `buildRegistry` takes precedence over both. Removing the workspace entries restores inheritance. Credentials for other endpoints remain available.
+
+In the console, select **Update** and confirm the change. If you used `kubectl edit`, save and close the editor.
 
 ### 4. Verify the generated pull secret
 
@@ -148,9 +182,16 @@ Verify that the model image matches the catalog URI and that the Pod has the cre
 
 | Symptom | What to check |
 | --- | --- |
-| The generated Secret is missing | Check the source Secret name, namespace, keys, and controller access. Verify the saved `fromRegistry` entry on the inference cluster. |
+| The generated Secret is missing | Verify the saved reference, `Managed` state, registry address, controller permissions and source Secret type. Check that both `username` and `password` are nonempty. A same-named Secret in another namespace cannot satisfy a cluster reference. |
+| One workspace uses different credentials | Inspect its `fromRegistry` and `buildRegistry` entries for the same host and port. Check controller logs for a conflict with an existing `aml-image-basic-auth` Secret. |
 | The ServiceAccount has both secrets but the Pod has only one | Check the actual ServiceAccount and the pull list in the service and runtime templates. After correcting the configuration, roll out a new Pod. Existing Pods retain their original list. |
 | `ErrImagePull` or `ImagePullBackOff` with 401 or 403 | Identify the failing image in Pod events. For the model, check the endpoint and project pull permission. For the engine, check the platform secret. |
 | Certificate error or `manifest unknown` | Check node CA trust, the project path, the tag, and the image architecture. The CA used by the import tool applies only to the import machine. |
 
-To rotate credentials, create a new read-only Secret, update the `fromRegistry` reference, and verify a fresh pull before revoking the old account. To withdraw access, revoke it in the registry and check the generated Secret and ServiceAccount. Removing the last entry may leave the previous Secret in the namespace.
+## Rotate or withdraw credentials
+
+Update the source Secret in place or change its reference. The controller refreshes inherited credentials automatically and preserves workspace overrides. Verify an authenticated pull from a new Pod before revoking the old account. Older controllers may require you to change each workspace reference to a new Secret.
+
+The controller repairs changes to the generated Secret and restores its reference on the default ServiceAccount. To change access, edit the source or its references. Changing the registry address removes the old inherited entry. Remove `modelOciRegistrySecretRef` to stop sharing the cluster account. The controller retains explicit workspace credentials and removes the generated Secret and its reference when no AML credentials remain.
+
+Revoke the account in the registry to invalidate previously copied credentials. Existing Pods keep their original pull secret references.

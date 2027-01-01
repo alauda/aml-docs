@@ -10,7 +10,7 @@ i18n:
 
 ## Overview
 
-Use the [modelcars.py](/modelcars.py) script to preflight, download, and optionally package an existing ModelCar image on a machine with internet access, then import it directly into a registry in an isolated environment. The same script runs on both sides and requires only Python 3.9+ and Skopeo.
+Use the [modelcars.sh](/modelcars.sh) script to download and optionally package an existing ModelCar image on a machine with internet access, then import it directly into a registry in an isolated environment. Use the same Bash script on both machines.
 
 The examples below use `modelcar-bge-m3:2.10`. Replace the image name, tag, registry, and project with the values for your environment.
 
@@ -20,39 +20,48 @@ This guide covers the ModelCar image that contains the model weights. It does no
 
 ```bash
 # Connected machine: resolve digests and download the image
-python3 modelcars.py plan modelcar-bge-m3:2.10
-python3 modelcars.py download modelcar-bge-m3:2.10 --bundle /data/transfer
+bash modelcars.sh download modelcar-bge-m3:2.10 --bundle /data/transfer
 
 # Optional: package the download directory for transfer to an offline machine
-python3 modelcars.py save --bundle /data/transfer \
+bash modelcars.sh save --bundle /data/transfer \
   --archive /data/modelcar-bge-m3-2.10.tar.gz
 
 # Isolated machine: interactive import (provide exactly one of --bundle or --archive)
-python3 modelcars.py load --bundle /data/transfer
+bash modelcars.sh load --bundle /data/transfer
 ```
 
 `load` prompts for the registry host and port, the target project (defaults to `mlops`), and an optional CA certificate file path. If the registry has not been logged in on this machine, it then prompts for a username and password. After the upload, `load` automatically verifies the imported images with HEAD requests; no separate `verify` step is required.
 
 ## Prerequisites
 
-- **Tools**: Python 3.9 or later and Skopeo on both machines. Python 3.11.13 and Skopeo 1.22.1 were used for validation. The script uses only the Python standard library.
+- **Tools**: Install Bash 3.2 or later, Skopeo, jq 1.6 or later, and either sha256sum or shasum on both machines. Import and remote verification also require curl 7.63 or later. To use an archive, install tar and gzip. The script runs without Python.
 - **Target project and quota**: Imported images are stored at `<registry>/<project>/<name>:<tag>`. The project must already exist, have enough quota for the image and temporary uploads, and grant push access to the import account. Project names accept lowercase letters, digits, and `._-` only. `load` prompts for the project and defaults to `mlops`; use `--project` to set it non-interactively.
 - **CA certificate**: `--ca` accepts a single `.crt` file path, not a directory. For example, `--ca ~/certs/harbor.crt`. Omit it when the registry certificate is signed by the system trust chain. Obtain the CA certificate from the registry administrator.
 - **Registry login**: `load` stores login credentials in `~/.config/containers/auth.json`, or in the file named by `REGISTRY_AUTH_FILE`, and reuses them for the same registry. Use `--authfile` to select another file. Use a separate account for imports and for inference pulls when possible.
-- **Pull access**: For a private registry, [grant the inference namespace pull access](./private_registry_modelcar.mdx) before deploying from Model Catalog. For a public project, verify that the inference nodes can pull anonymously. Before reusing a platform installation registry, confirm that it is permitted to store model images.
+- **Pull access**: For a private registry, [grant pull access to all or selected AML workspaces](./private_registry_modelcar.mdx) before deploying from Model Catalog. For a public project, verify that the inference nodes can pull anonymously. Before reusing a platform installation registry, confirm that it is permitted to store model images.
 - **Disk space**: The `modelcar-bge-m3:2.10` offline package is about 4.28 GiB. With `save` or `--archive`, packaging and extraction each need space for a copy of roughly 4.3 GiB. Model weights usually compress poorly.
 
 ## Download and Package on a Connected Machine
 
-Check the tools and inspect the source image:
+Check the tools on the connected machine. If Docker Hub requires a proxy, set `HTTP_PROXY` and `HTTPS_PROXY` first.
 
 ```bash
-python3 --version
+bash --version
+jq --version
 skopeo --version
-python3 modelcars.py plan modelcar-bge-m3:2.10
+command -v sha256sum || command -v shasum
 ```
 
-`plan` reads from `docker.io/alaudadockerhub` anonymously, checks the published tag and child manifests, and estimates the transfer size without downloading weights. If Docker Hub requires a proxy, set `HTTP_PROXY` and `HTTPS_PROXY` first.
+Download one or more images into a transfer directory:
+
+```bash
+bash modelcars.sh download modelcar-bge-m3:2.10 --bundle /data/transfer
+
+# You can pass multiple image:tag references in one command
+bash modelcars.sh download modelcar-a:1.0 modelcar-b:2.0 --bundle /data/transfer
+```
+
+`download` reads the published tag and child manifests from `docker.io/alaudadockerhub` anonymously. It reports the digests and transfer size, then downloads and verifies the files.
 
 For `modelcar-bge-m3:2.10`, compare the result with these expected values:
 
@@ -63,15 +72,6 @@ For `modelcar-bge-m3:2.10`, compare the result with these expected values:
 | `linux/arm64` | `sha256:06dea486d44b41099288a6970f295b4f8aae4e8c04a4d57f65419a4109abd292` |
 | Config and layers | 34 unique blobs, 4,591,663,968 bytes (4.28 GiB), largest 2,271,150,080 bytes |
 
-Download one or more images into a transfer directory:
-
-```bash
-python3 modelcars.py download modelcar-bge-m3:2.10 --bundle /data/transfer
-
-# You can pass multiple image:tag references in one command
-python3 modelcars.py download modelcar-a:1.0 modelcar-b:2.0 --bundle /data/transfer
-```
-
 The transfer directory contains `models.json` and, for each image, an OCI layout under `<name>/<tag>/` with `oci-layout`, `index.json`, and `blobs/`. The download is ready to hand off when every entry reports `verified local files` and the command exits with code 0. Transfer the script and the download directory or archive; do not transfer login files.
 
 Running `download` again checks the existing `models.json` and manifest digests, verifies the SHA-256 of each existing blob, prints `cached_bytes=... missing_bytes=...`, and downloads only missing blobs. If everything is present, nothing is transferred again. A digest conflict stops the command instead of overwriting the directory. If an existing blob is corrupted, delete that file and run the command again.
@@ -79,7 +79,7 @@ Running `download` again checks the existing `models.json` and manifest digests,
 Optionally package the transfer directory into a single archive:
 
 ```bash
-python3 modelcars.py save --bundle /data/transfer \
+bash modelcars.sh save --bundle /data/transfer \
   --archive /data/modelcar-bge-m3-2.10.tar.gz
 ```
 
@@ -92,9 +92,9 @@ The isolated machine does not need access to Docker Hub. `load` reads the entrie
 ### Interactive Import
 
 ```bash
-python3 modelcars.py load --bundle /data/transfer
+bash modelcars.sh load --bundle /data/transfer
 # Or, when you received an archive:
-python3 modelcars.py load --archive /data/modelcar-bge-m3-2.10.tar.gz
+bash modelcars.sh load --archive /data/modelcar-bge-m3-2.10.tar.gz
 ```
 
 Provide exactly one of `--bundle` and `--archive`. The terminal prompts look like:
@@ -112,7 +112,7 @@ Options already supplied with `--registry`, `--project`, or `--ca` are not promp
 ### Non-Interactive Import
 
 ```bash
-python3 modelcars.py load --bundle /data/transfer \
+bash modelcars.sh load --bundle /data/transfer \
   --registry registry.example.com:443 \
   --project foo \
   --ca ~/certs/harbor.crt
@@ -146,13 +146,13 @@ verified destination blobs by HEAD: 34
 `load` completes the HEAD verification automatically. You can independently verify the local transfer directory without contacting a registry:
 
 ```bash
-python3 modelcars.py verify /data/transfer/models.json --bundle /data/transfer
+bash modelcars.sh verify /data/transfer/models.json --bundle /data/transfer
 ```
 
 To stream every destination blob and compare its SHA-256 with the manifest, run a full readback against the registry. For a private registry, pass the authfile that contains the destination login:
 
 ```bash
-python3 modelcars.py verify /data/transfer/models.json \
+bash modelcars.sh verify /data/transfer/models.json \
   --registry registry.example.com:443 \
   --project foo \
   --ca ~/certs/harbor.crt \
