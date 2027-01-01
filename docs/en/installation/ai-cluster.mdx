@@ -210,7 +210,7 @@ spec:
     registryCatalog:
       managementState: Managed
       # Required when Managed: the OCI registry that hosts catalog model artifacts.
-      modelOciRegistryAddress: <registry-host>/<project>
+      modelOciRegistryAddress: "<registry-host>:<port>"
       registriesNamespace: aml-model-registries
     servingRuntimeNPUOperator:
       managementState: Unmanaged
@@ -576,13 +576,15 @@ Use the same pattern for other non-built-in languages by replacing `fr`
 with the target language code and providing the translated
 `lich-single.json` content.
 
-### Configure Model Catalog
+### Configure Model Catalog \{#configure-model-catalog}
 
 - **Model OCI Registry Address**: Registry address hosting model OCI artifacts for Model Catalog. This field has no default value and must be configured for your environment.
 
-  This registry stores the model OCI images used by Model Catalog. Use Harbor or another production-mode OCI registry with HTTPS access enabled. Model Catalog does not support configuring `imagePullSecret` for pulling model OCI images, so the Harbor project or repository used for Model Catalog must allow anonymous pull access from inference cluster nodes. In Harbor, set the project that stores Model Catalog images to **Public**.
+  For the built-in catalog, enter the host and optional port, for example `registry.example.com:443`. The catalog entry supplies the project, repository, and tag. Use an HTTPS registry that the inference nodes trust. For private projects, [configure pull access for all or selected AML workspaces](../deploy/inference_service/guides/private_registry_modelcar.mdx) before deployment. Public projects can allow anonymous pulls.
 
-  If you cannot deploy a registry with HTTPS in the target environment, you can use an HTTP registry as a fallback. Configure the container runtime on every node in the inference cluster before deploying models. For containerd, add an insecure registry mirror for the registry address, for example by creating `/etc/containerd/certs.d/<registry-host:port>/hosts.toml`:
+  To share one read-only account with every current and future AML workspace, set `spec.components.registryCatalog.modelOciRegistrySecretRef.name` in the YAML editor. Create the Secret in the `aml-controller` installation namespace first. Omit this reference for anonymous pulls or workspace-specific access.
+
+  For anonymous access only, an HTTP registry can serve as a fallback when HTTPS is unavailable. Do not send registry credentials over HTTP. Configure the container runtime on every node in the inference cluster before deploying models. For containerd, add an insecure registry mirror for the registry address, for example by creating `/etc/containerd/certs.d/<registry-host:port>/hosts.toml`:
 
   ```toml
   server = "http://<registry-host:port>"
@@ -637,25 +639,21 @@ Copy the images with `skopeo`. `--all` copies the whole multi-architecture index
 
    ```bash
    export REG='<harbor-address>:<port>'                    # the registry endpoint Model Catalog points at
-   export AUTH='user:password'                             # Harbor credentials
+   export HARBOR_USER='<import-user>'                     # Harbor account with push access
    export REPO=modelcar-deepseek-v4-flash-w4a8-mtp         # repository name from the Catalog reference
    export IMAGE_TAG='<tag-from-the-model-catalog>'         # tag from the same Catalog reference
    ```
 
    Do not hard-code a release tag: use the tag shown in the Model Catalog artifact address.
 
-   Use `--dest-tls-verify=false` exactly when Harbor serves plain HTTP; drop it (and change the API URLs below to `https://`) when Harbor uses HTTPS.
-
-3. The Harbor project `mlops` exists and is **public**. Model Catalog does not support configuring `imagePullSecret` when deploying model OCI images, so inference cluster nodes must be able to pull these images anonymously. Create the project once if it does not exist:
+3. Create the `mlops` project in Harbor if it does not exist. Keep it **Private** when access requires authentication. Grant the import account permission to push to the project. Use **Public** only when all images in the project can be shared anonymously.
+4. On the machine that uploads the images, sign in to Harbor over HTTPS. Enter the import account password at the prompt.
 
    ```bash
-   curl -s -u "$AUTH" -X POST "http://$REG/api/v2.0/projects" \
-     -H 'Content-Type: application/json' \
-     -d '{"project_name":"mlops","public":true}' \
-     -w '\nHTTP %{http_code}\n'
+   skopeo login --username "$HARBOR_USER" "$REG"
    ```
 
-   Harbor returns a non-2xx status code if the project already exists; that is fine as long as the project is public.
+   For private projects, use a separate read-only account to [grant pull access to the inference workspaces](../deploy/inference_service/guides/private_registry_modelcar.mdx). The import login stays on this machine.
 
 ### Method 1: copy directly from Docker Hub
 
@@ -664,8 +662,7 @@ Use this when the machine running the copy can reach both Docker Hub and Harbor.
 ```bash
 skopeo copy --all \
   "docker://docker.io/alaudadockerhub/$REPO:$IMAGE_TAG" \
-  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
-  --dest-creds "$AUTH" --dest-tls-verify=false
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG"
 ```
 
 - `--all` copies every platform in the index. Without it, `skopeo` copies only the platform matching the machine it runs on, and fails when the index has no manifest for that platform.
@@ -692,7 +689,7 @@ The `alaudadockerhub` organization also publishes other ModelCar images that are
 
 ### Method 2: two steps, when the target cannot reach Docker Hub
 
-Use this for an offline or air-gapped environment. Copy the image to a local OCI layout directory first, move that directory to the target environment, then copy from it into Harbor.
+Use this for an offline or air-gapped environment. Copy the image to a local OCI layout directory first, move that directory to the target environment, then copy from it into Harbor. For a scripted workflow with pinned digests, local blob verification, resumable downloads, and interactive or non-interactive imports, see [Import ModelCar Images in Offline Environments](../deploy/inference_service/guides/offline_modelcar_import.mdx).
 
 Step 1, on a machine with Docker Hub access:
 
@@ -711,8 +708,7 @@ Step 2, on a machine that can reach Harbor (reference the same transport you wro
 ```bash
 skopeo copy --all \
   "oci:/data/modelcars/$REPO:$IMAGE_TAG" \
-  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
-  --dest-creds "$AUTH" --dest-tls-verify=false
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG"
 ```
 
 Transfer `/data/modelcars` (or the archives) with whatever medium the environment allows. The destination path is identical to Method 1, so the Catalog entries do not care which method was used.
@@ -730,8 +726,7 @@ export REPO=modelcar-qwen3.5-0.8b
 export SOURCE_TAG=<tag-inside-the-archive>
 skopeo copy --all \
   "oci-archive:$TAR:$SOURCE_TAG" \
-  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
-  --dest-creds "$AUTH" --dest-tls-verify=false
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG"
 
 # 9B
 export TAR=./Qwen3.5-9B.oci.tar
@@ -739,8 +734,7 @@ export REPO=modelcar-qwen3.5-9b
 export SOURCE_TAG=<tag-inside-the-archive>
 skopeo copy --all \
   "oci-archive:$TAR:$SOURCE_TAG" \
-  "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
-  --dest-creds "$AUTH" --dest-tls-verify=false
+  "docker://$REG/mlops/$REPO:$IMAGE_TAG"
 ```
 
 Use the file names your package carries. `SOURCE_TAG` is the tag stored in the archive; `IMAGE_TAG` is the tag shown in the Catalog reference. They are normally the same, but `skopeo` can copy from one to the other. Read `SOURCE_TAG` from the archive when needed:
@@ -758,19 +752,18 @@ Confirm that Harbor now serves the multi-architecture image:
 
 ```bash
 skopeo inspect --raw "docker://$REG/mlops/$REPO:$IMAGE_TAG" \
-  --creds "$AUTH" --tls-verify=false \
   | jq -r '.manifests[] | "\(.platform.os)/\(.platform.architecture)"'
 # expect:
 # linux/amd64
 # linux/arm64
 ```
 
-Or check the artifact through the Harbor API, which also reports the digest, size, and platforms:
+Alternatively, check the artifact through the Harbor API. Enter the import account password when prompted to view the digest, size, and platforms.
 
 ```bash
-URL="http://$REG/api/v2.0/projects/mlops/repositories/$REPO/artifacts/$IMAGE_TAG"
+URL="https://$REG/api/v2.0/projects/mlops/repositories/$REPO/artifacts/$IMAGE_TAG"
 
-HTTP=$(curl -s -u "$AUTH" -o /tmp/harbor-artifact.json -w '%{http_code}' "$URL")
+HTTP=$(curl -sS -u "$HARBOR_USER" -o /tmp/harbor-artifact.json -w '%{http_code}' "$URL")
 
 echo "HTTP=$HTTP  URL=$URL"
 

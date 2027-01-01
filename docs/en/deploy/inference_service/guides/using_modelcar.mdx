@@ -16,6 +16,10 @@ KServe Modelcar, also known as OCI container-based model storage, is a powerful 
 - **Offline environment support**: Ideal for environments with limited internet access
 - **Simplified model distribution**: Use enterprise internal registries like Quay or Harbor
 
+If a model is already published as a ModelCar image and the target environment cannot reach Docker Hub, follow [Import ModelCar Images in Offline Environments](./offline_modelcar_import.mdx) to download, package, and import it without rebuilding the image.
+
+To use a private model image from Model Catalog, [configure pull access for the inference namespace](./private_registry_modelcar.mdx).
+
 ## Prerequisites
 
 - Alauda AI Platform installed and running
@@ -184,7 +188,7 @@ If the service fails to start or remains in an unready state, you can troublesho
    ```bash
    kubectl logs -n demo-space -l serving.kserve.io/inferenceservice=oci-demo
    ```
-3. Verifying the model image can be successfully pulled locally on the cluster:
+3. For a private registry, [check the inference Pod and its pull credentials](./private_registry_modelcar.mdx#verify-the-running-pod). For anonymous access, test the pull directly on a node:
    ```bash
    # On a node in the cluster
    crictl pull <registry>/<repository>:<tag>
